@@ -36,7 +36,9 @@ const BREEZE = 'https://api.icicidirect.com/breezeapi/api/v1/';
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
 const PROXY_HOSTS = ['www.nseindia.com', 'api.bseindia.com', 'query1.finance.yahoo.com', 'query2.finance.yahoo.com',
   // 2.16.0: commodity prices for the live ticker (NCDEX pepper futures + spot, IBJA gold / silver)
-  'ncdex.com', 'www.ncdex.com', 'ibjarates.com', 'www.ibjarates.com'];
+  'ncdex.com', 'www.ncdex.com', 'ibjarates.com', 'www.ibjarates.com',
+  // 2.17.2: AMFI NAVAll.txt (same-night NAV when mfapi.in is a day behind; too big for the public relays)
+  'portal.amfiindia.com', 'www.amfiindia.com'];
 const te = new TextEncoder();
 const td = new TextDecoder();
 
