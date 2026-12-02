@@ -906,7 +906,8 @@ body.layout-compact .drawer-nav button { padding: 9px 12px; font-size: 14px; }
 @media (min-aspect-ratio: 768 / 1376) {
   .splash-stage picture { -webkit-mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent); mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent); }
 }
-.splash-title { position: absolute; left: 0; right: 0; top: 83.6%; display: flex; flex-direction: column; align-items: center; text-align: center; pointer-events: none;
+/* 2.14.8: a little lower, just under "FACTOR 68"; on phones with a home-indicator inset it never runs into the tap hint */
+.splash-title { position: absolute; left: 0; right: 0; top: 85.4%; top: min(85.4%, calc(100% - 7.8cqh - 30px - env(safe-area-inset-bottom, 0px))); display: flex; flex-direction: column; align-items: center; text-align: center; pointer-events: none;
   font-family: Cinzel, "Trajan Pro", "Cormorant Garamond", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif; font-weight: 600; text-transform: uppercase; line-height: 1.05; white-space: nowrap; }
 .splash-l1 { font-size: min(3.2vh, 7.4vw); font-size: min(3.2cqh, 7.4vw); letter-spacing: .14em; padding-left: .14em; }
 .splash-l2 { font-size: min(2.2vh, 5vw); font-size: min(2.2cqh, 5vw); letter-spacing: .42em; padding-left: .42em; }
@@ -919,14 +920,14 @@ body.layout-compact .drawer-nav button { padding: 9px 12px; font-size: 14px; }
   opacity: 0; animation: splashLetter .62s cubic-bezier(.2, .8, .2, 1) calc(.75s + var(--i) * 70ms) forwards, splashShimmer 2.6s ease-in-out calc(2.7s + var(--i) * 45ms) infinite; }
 .splash-rule { display: block; width: min(19cqh, 46vw); height: 1px; margin: .9cqh 0; background: linear-gradient(90deg, transparent, #c9a24b 30%, #f3dc9a 50%, #c9a24b 70%, transparent);
   transform: scaleX(0); opacity: 0; animation: splashRule .8s ease-out 1.7s forwards; }
-.splash-skip { position: absolute; z-index: 2; left: 0; right: 0; text-align: center; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); color: rgba(243, 226, 181, .6);
+.splash-skip { position: absolute; z-index: 2; left: 0; right: 0; text-align: center; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); color: rgba(243, 226, 181, .6);
   font-size: 12px; letter-spacing: .08em; opacity: 0; animation: splashFade .6s ease-out 2.6s forwards; }
 /* short screens (phone in landscape): the title fills the bottom band, so the hint moves to the top-right corner */
 @media (max-height: 520px) { .splash-skip { left: auto; right: calc(16px + env(safe-area-inset-right, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); bottom: auto; text-align: right; } }
 @media (min-width: 700px) {
   .splash-stage { width: 100vw; aspect-ratio: auto; }
   .splash-stage picture { -webkit-mask-image: none; mask-image: none; }
-  .splash-title { top: calc(100cqh - 29.4cqw); }
+  .splash-title { top: calc(100cqh - 27cqw); }
 }
 @keyframes splashCover { from { opacity: 0; transform: scale(1.06); filter: brightness(.6); } 14% { opacity: 1; } to { opacity: 1; transform: scale(1); filter: none; } }
 @keyframes splashLetter { from { opacity: 0; transform: translateY(.55em); filter: blur(3px); } to { opacity: 1; transform: none; filter: drop-shadow(0 1px 0 rgba(0, 0, 0, .85)) drop-shadow(0 -1px 0 rgba(255, 236, 180, .18)); } }

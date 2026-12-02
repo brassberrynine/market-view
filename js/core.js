@@ -820,6 +820,78 @@
   }
 
   // ---------- import parsing ----------
+  // 2.14.8: import files are recognised by their bytes, not their extension (an ICICI "Eqportfolio.xls" is a UTF-8 CSV).
+  var CP1252 = { 128: 8364, 130: 8218, 131: 402, 132: 8222, 133: 8230, 134: 8224, 135: 8225, 136: 710, 137: 8240, 138: 352, 139: 8249, 140: 338, 142: 381, 145: 8216, 146: 8217, 147: 8220, 148: 8221, 149: 8226, 150: 8211, 151: 8212, 152: 732, 153: 8482, 154: 353, 155: 8250, 156: 339, 158: 382, 159: 376 };
+  function toBytes(b) { return b instanceof Uint8Array ? b : (b && b.buffer instanceof ArrayBuffer ? new Uint8Array(b.buffer, b.byteOffset || 0, b.byteLength) : new Uint8Array(b || [])); }
+  function sniffFormat(bytes) {
+    var b = toBytes(bytes);
+    if (b.length >= 4 && b[0] === 0x50 && b[1] === 0x4b && (b[2] === 3 || b[2] === 5 || b[2] === 7)) return 'zip'; // xlsx / xlsm / ods
+    if (b.length >= 8 && b[0] === 0xd0 && b[1] === 0xcf && b[2] === 0x11 && b[3] === 0xe0) return 'xls'; // Excel 97-2003 (OLE)
+    if (b.length >= 5 && b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44 && b[3] === 0x46) return 'pdf';
+    if ((b[0] === 0xff && b[1] === 0xd8) || (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e) || (b[0] === 0x52 && b[1] === 0x49 && b[8] === 0x57 && b[9] === 0x45)) return 'image';
+    var head = decodeText(b.subarray(0, 2048)).text.replace(/^\s+/, '').slice(0, 600).toLowerCase();
+    if (/^<\?xml[\s\S]*urn:schemas-microsoft-com:office:spreadsheet|^<(!doctype html|html|table)\b/.test(head) || /<table[\s>]/.test(head)) return 'html'; // Excel "xls" saved as HTML / SpreadsheetML
+    return 'text';
+  }
+  // text encoding: UTF-8 (with / without BOM), UTF-16 LE / BE (BOM, or every other byte 0), else windows-1252
+  function decodeText(bytes) {
+    var b = toBytes(bytes), enc, start = 0;
+    if (b[0] === 0xef && b[1] === 0xbb && b[2] === 0xbf) { enc = 'utf-8'; start = 3; }
+    else if (b[0] === 0xff && b[1] === 0xfe) { enc = 'utf-16le'; start = 2; }
+    else if (b[0] === 0xfe && b[1] === 0xff) { enc = 'utf-16be'; start = 2; }
+    else {
+      var n = Math.min(b.length, 4000), ev = 0, od = 0;
+      for (var i = 0; i < n; i++) if (b[i] === 0) { if (i % 2) od++; else ev++; }
+      var half = n / 2;
+      if (n >= 4 && od > half * 0.3 && ev < half * 0.05) enc = 'utf-16le';
+      else if (n >= 4 && ev > half * 0.3 && od < half * 0.05) enc = 'utf-16be';
+      else enc = validUtf8(b) ? 'utf-8' : 'windows-1252';
+    }
+    var body = b.subarray(start), text = '';
+    if (enc === 'utf-16le' || enc === 'utf-16be') {
+      var le = enc === 'utf-16le', parts = [], chunk = [];
+      for (var j = 0; j + 1 < body.length; j += 2) { chunk.push(le ? body[j] | (body[j + 1] << 8) : (body[j] << 8) | body[j + 1]); if (chunk.length >= 8192) { parts.push(String.fromCharCode.apply(null, chunk)); chunk = []; } }
+      parts.push(String.fromCharCode.apply(null, chunk)); text = parts.join('');
+    } else if (enc === 'utf-8') {
+      text = typeof TextDecoder !== 'undefined' ? new TextDecoder('utf-8').decode(body) : decodeURIComponent(escape(binStr(body)));
+    } else {
+      var out = []; for (var k = 0; k < body.length; k++) out.push(String.fromCharCode(CP1252[body[k]] || body[k])); text = out.join('');
+    }
+    return { text: text.replace(/^\ufeff/, ''), encoding: enc, bom: start > 0 };
+  }
+  function binStr(b) { var s = ''; for (var i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192)); return s; }
+  function validUtf8(b) {
+    for (var i = 0; i < b.length; i++) {
+      var c = b[i], n = c < 0x80 ? 0 : (c >> 5) === 6 ? 1 : (c >> 4) === 14 ? 2 : (c >> 3) === 30 ? 3 : -1;
+      if (n < 0) return false;
+      for (var k = 1; k <= n; k++) { if (i + k >= b.length) return true; if ((b[i + k] >> 6) !== 2) return false; }
+      i += n;
+    }
+    return true;
+  }
+  var ENC_LABEL = { 'utf-8': 'UTF-8', 'utf-16le': 'UTF-16 LE', 'utf-16be': 'UTF-16 BE', 'windows-1252': 'Windows-1252' };
+  // bytes -> { kind: 'sheet' | 'text' | 'pdf' | 'image', format, sheets: [{ name, rows }], text, encoding }
+  // XLSX (SheetJS) is passed in so this stays usable from Node tests; without it workbooks cannot be read.
+  function readImportBytes(bytes, XLSX) {
+    var b = toBytes(bytes), fmt = sniffFormat(b);
+    if (fmt === 'pdf' || fmt === 'image') return { kind: fmt, format: fmt.toUpperCase() };
+    if (fmt === 'zip' || fmt === 'xls' || fmt === 'html') {
+      if (!XLSX) throw new Error('Spreadsheet reader not loaded');
+      var wb = fmt === 'html' ? XLSX.read(decodeText(b).text, { type: 'string', cellDates: false }) : XLSX.read(b, { type: 'array', cellDates: false });
+      var sheets = wb.SheetNames.map(function (nm) { return { name: nm, rows: XLSX.utils.sheet_to_json(wb.Sheets[nm], { header: 1, raw: true, defval: '' }) }; });
+      return { kind: 'sheet', format: fmt === 'zip' ? 'Excel (xlsx)' : fmt === 'xls' ? 'Excel 97-2003 (xls)' : 'Excel HTML table', sheets: sheets };
+    }
+    var dec = decodeText(b), text = dec.text, delim = detectDelimiter(unwrapQuotedLines(text, ',')) || detectDelimiter(text);
+    var label = (delim === '\t' ? 'TSV' : delim ? 'CSV' : 'Text') + ' · ' + ENC_LABEL[dec.encoding] + (dec.bom ? ' (BOM)' : '');
+    if (delim) return { kind: 'sheet', format: label, sheets: [{ name: delim === '\t' ? 'TSV' : 'CSV', rows: parseCSV(text, delim) }], text: text, encoding: dec.encoding, delimiter: delim };
+    return { kind: 'text', format: label, text: text, encoding: dec.encoding };
+  }
+  // the sheet that gives the most holdings
+  function bestSheet(sheets) {
+    var best = null;
+    (sheets || []).forEach(function (s) { var t = tableAuto(s.rows); t.sheet = s; if (!best || t.drafts.length > best.drafts.length) best = t; });
+    return best;
+  }
   function detectDelimiter(text) {
     var lines = String(text).split(/\r?\n/).filter(function (l) { return l.trim(); }).slice(0, 10);
     var cands = ['\t', ',', ';', '|'], best = null, bestScore = 0;
@@ -834,8 +906,20 @@
     return bestScore >= 1 ? best : null;
   }
 
+  // 2.14.8: some exports wrap every whole line in quotes ("AADHARHFC,47,315,..."): when most lines are one quoted
+  // field that holds the delimiter, the outer quotes are removed so each line splits into its columns.
+  function unwrapQuotedLines(text, delim) {
+    var lines = String(text).split(/\r\n|\r|\n/), filled = lines.filter(function (l) { return l.trim(); });
+    if (!filled.length) return String(text);
+    var re = /^\s*"((?:[^"]|"")*)"\s*$/;
+    var hits = filled.filter(function (l) { var m = l.match(re); return m && m[1].indexOf(delim) >= 0; }).length;
+    if (hits < Math.max(1, Math.ceil(filled.length * 0.8))) return String(text);
+    return lines.map(function (l) { var m = l.match(re); return m ? m[1].replace(/""/g, '"') : l; }).join('\n');
+  }
+
   function parseCSV(text, delim) {
     delim = delim || detectDelimiter(text) || ',';
+    text = unwrapQuotedLines(String(text).replace(/^\ufeff/, ''), delim);
     var rows = [], row = [], cur = '', q = false, s = String(text);
     for (var i = 0; i < s.length; i++) {
       var ch = s[i];
@@ -857,35 +941,42 @@
   }
 
   var FIELD_ALIASES = {
-    symbol: ['symbol', 'nse code', 'stock code', 'security code', 'scrip id', 'trading symbol', 'tradingsymbol', 'scrip', 'scrip code', 'ticker', 'stock symbol', 'nse symbol', 'instrument', 'stock'],
+    symbol: ['symbol', 'nse code', 'scrip symbol', 'stock symbol', 'trading code', 'security symbol', 'stock code', 'security code', 'scrip id', 'trading symbol', 'tradingsymbol', 'scrip', 'scrip code', 'ticker', 'stock symbol', 'nse symbol', 'instrument', 'stock'],
     name: ['name', 'scrip name', 'scrip description', 'security description', 'instrument name', 'company', 'company name', 'security', 'security name', 'stock name', 'scheme', 'scheme name', 'fund', 'fund name', 'description', 'isin description', 'particulars'],
     isin: ['isin', 'isin code', 'isin no', 'isin number'],
     bseCode: ['bse code', 'bse scrip code', 'bse scrip id'],
     folio: ['folio', 'folio no', 'folio no.', 'folio number', 'folio num', 'folio id', 'account folio'],
     qty: ['qty', 'quantity', 'current qty', 'quantity held', 'holding qty', 'net balance', 'closing balance', 'closing qty', 'total quantity', 'settled qty', 'dp qty', 'demat qty', 'qty.', 'shares', 'no of shares', 'no. of shares', 'units', 'balance', 'current bal', 'free bal', 'holding', 'holdings', 'quantity available', 'total qty', 'net qty', 'available qty', 'balance units', 'closing balance'],
-    avg: ['avg rate', 'avg. rate', 'average rate', 'purchase rate', 'wap', 'weighted avg', 'weighted average price', 'cost rate', 'holding price', 'avg', 'avg.', 'avg cost', 'avg. cost', 'average cost', 'avg price', 'avg. price', 'average price', 'buy price', 'buy avg', 'buy avg.', 'cost price', 'purchase price', 'avg buy price', 'average buy price', 'buy rate', 'rate', 'avg rate', 'average'],
-    invested: ['invested', 'invested value', 'invested amount', 'investment', 'buy value', 'cost value', 'total cost', 'purchase value', 'cost', 'amount invested', 'amount'],
-    ltp: ['market rate', 'closing rate', 'mkt rate', 'current rate', 'last traded price', 'previous close', 'ltp', 'cmp', 'current price', 'close', 'close price', 'closing price', 'market price', 'last price', 'nav', 'price'],
-    value: ['holding value', 'total value', 'market val', 'value at cmp', 'current value', 'market value', 'cur. val', 'present value', 'value', 'valuation', 'mkt value'],
+    avg: ['avg rate', 'avg. rate', 'average rate', 'purchase rate', 'wap', 'weighted avg', 'weighted average price', 'cost rate', 'holding price', 'avg', 'avg.', 'avg cost', 'avg. cost', 'average cost', 'avg price', 'avg. price', 'average price', 'buy price', 'buy avg', 'buy avg.', 'cost price', 'purchase price', 'avg buy price', 'average buy price', 'buy rate', 'rate', 'avg rate', 'average', 'avg cost price', 'average cost price', 'average purchase price', 'avg purchase price', 'buy average', 'avg buy rate', 'average buy rate'],
+    invested: ['invested', 'invested value', 'invested amount', 'investment', 'buy value', 'cost value', 'total cost', 'purchase value', 'cost', 'amount invested', 'amount', 'invested amt', 'investment value', 'total investment', 'buy amount', 'holding cost'],
+    ltp: ['market rate', 'closing rate', 'mkt rate', 'current rate', 'last traded price', 'previous close', 'ltp', 'cmp', 'current price', 'close', 'close price', 'closing price', 'market price', 'last price', 'nav', 'price', 'current market price', 'last trade price', 'last traded rate'],
+    value: ['holding value', 'total value', 'market val', 'value at cmp', 'current value', 'market value', 'cur. val', 'present value', 'value', 'valuation', 'mkt value', 'closing value', 'current market value', 'value at ltp', 'present market value'],
     exchange: ['exchange', 'exch', 'exch.', 'segment'],
     date: ['date', 'date of purchase', 'acquisition date', 'allotment date', 'buy date', 'purchase date', 'trade date', 'investment date'],
-    statementUnrealisedPnl: ['unrealised pnl', 'unrealized pnl', 'unrealised p&l', 'unrealized p&l', 'unrealised profit', 'unrealized profit', 'unrealised profit/loss', 'unrealized profit/loss', 'unrealised gain/loss', 'unrealized gain/loss'],
+    statementUnrealisedPnl: ['unrealised pnl', 'unrealized pnl', 'unrealised p&l', 'unrealized p&l', 'unrealised profit', 'unrealized profit', 'unrealised profit/loss', 'unrealized profit/loss', 'unrealised gain/loss', 'unrealized gain/loss', 'p&l', 'pnl', 'profit & loss', 'profit/loss', 'profit loss', 'gain/loss', 'gain loss', 'overall p&l', 'notional p&l', 'unrealised', 'unrealized'],
     realizedPnl: ['realised pnl', 'realized pnl', 'realised p&l', 'realized p&l', 'realised profit', 'realized profit', 'realised profit/loss', 'realized profit/loss', 'realised gain/loss', 'realized gain/loss'],
     member: ['member', 'owner', 'holder', 'account', 'family member', 'name of holder'],
     position: ['position', 'side', 'type', 'buy/sell', 'long/short']
   };
 
-  function normHeader(h) { return String(h || '').toLowerCase().replace(/[_\-]+/g, ' ').replace(/\s+/g, ' ').replace(/[()₹:]/g, '').replace(/\brs\b/g, '').trim(); }
+  function normHeader(h) { return String(h || '').replace(/^\ufeff/, '').toLowerCase().replace(/[_\-]+/g, ' ').replace(/\s+/g, ' ').replace(/[()₹:]/g, '').replace(/\brs\b/g, '').trim(); }
+  // 2.14.8: fuzzy form for matching: any punctuation except '&' is a space ("Avg.Price " = "avg price", "Profit / Loss" = "profit loss")
+  function fuzzHeader(h) { return normHeader(h).replace(/[^a-z0-9&]+/g, ' ').replace(/\s+/g, ' ').trim(); }
 
   var IGNORE_HEADERS = /^(value date|valuation date|report date|freeze qty|frozen qty|locked qty|lock in qty|pledge qty|pledged qty|remat qty|demat pending|earmarked qty|lien qty|sr no|sr|s no|no)$/;
+  // percentage / day-change columns ("% change over prev close", "Unrealized Profit / Loss %", "Day's P&L") are never a holding field
+  var IGNORE_FUZZY = /^(change|chg)\b|^net (change|chg)\b|\bchange over\b|\b(day|days|day s|today|todays|today s|daily|prev|previous)\b.*\b(change|chg|p&l|pnl|gain|profit|loss|return)\b/;
   function mapHeader(h) {
-    var n = normHeader(h);
-    if (!n || IGNORE_HEADERS.test(n)) return null;
+    var raw = String(h === null || h === undefined ? '' : h);
+    var n = normHeader(raw), z = fuzzHeader(raw);
+    if (!n || IGNORE_HEADERS.test(n) || IGNORE_HEADERS.test(z)) return null;
+    if (/%/.test(raw) || /\b(percent|pct)\b/.test(z) || IGNORE_FUZZY.test(z)) return null;
     var best = null, bestLen = 0;
     Object.keys(FIELD_ALIASES).forEach(function (f) {
       FIELD_ALIASES[f].forEach(function (a) {
-        if (n === a) { if (a.length + 100 > bestLen) { best = f; bestLen = a.length + 100; } }
-        else if ((' ' + n + ' ').indexOf(' ' + a + ' ') >= 0 && a.length > bestLen) { best = f; bestLen = a.length; }
+        var az = fuzzHeader(a);
+        if (n === a || z === az) { if (a.length + 100 > bestLen) { best = f; bestLen = a.length + 100; } }
+        else if (((' ' + n + ' ').indexOf(' ' + a + ' ') >= 0 || (' ' + z + ' ').indexOf(' ' + az + ' ') >= 0) && a.length > bestLen) { best = f; bestLen = a.length; }
       });
     });
     return best;
@@ -990,7 +1081,7 @@
       var qty = num(r.qty);
       var label = String(r.symbol || r.name || r.bseCode || r.isin || '').trim();
       if (!label || isNaN(qty) || qty === 0) continue;
-      if (/^(total|grand total|sub ?total|net)/i.test(label)) continue;
+      if (/^(total|grand total|sub ?total|net)\b/i.test(label)) continue;
       var avg = num(r.avg), inv = num(r.invested), ltp = num(r.ltp), val = num(r.value);
       if (isNaN(avg) && !isNaN(inv) && qty) avg = inv / qty;
       var d = {
@@ -1016,6 +1107,10 @@
       d.type = guessType(d);
       if (isNaN(val)) val = null;
       d.value = val;
+      // 2.14.8: the statement's own numbers agree (qty x avg = invested, or qty x LTP = market value): a real holding
+      // even when its code is not found online (delisted / suspended shares with LTP 0 such as DELHAN)
+      var aq = Math.abs(qty), near = function (a, b) { return isFinite(a) && isFinite(b) && b !== 0 && Math.abs(a - b) <= Math.max(1, Math.abs(b) * 0.01); };
+      if (near(aq * avg, inv) || near(aq * ltp, val) || (ltp === 0 && (avg > 0 || inv > 0))) d.verified = true;
       out.push(d);
     }
     return fixMf(out);
@@ -1348,7 +1443,7 @@
     ['Zerodha', /zerodha|\bkite\b|\bconsole\b/i, 'demat'],
     ['Groww', /groww/i, 'demat'],
     ['Upstox', /upstox|rksv/i, 'demat'],
-    ['ICICI Direct', /icici\s*(direct|securities|sec|bank)|icicidirect/i, 'demat'],
+    ['ICICI Direct', /icici\s*(direct|securities|sec|bank)|icicidirect|\beq\s?portfolio\b/i, 'demat'],
     ['HDFC Securities', /hdfc\s*sec(urities)?|hdfcsec/i, 'demat'],
     ['Kotak Securities', /kotak\s*(sec(urities)?|neo|bank|mahindra)/i, 'demat'],
     ['Mehta Equities', /mehta\s*equit|mehtagroup|mehta\s*group/i, 'demat'],
@@ -2103,7 +2198,7 @@
     sortRows: sortRows, filterRows: filterRows, CLASS_LABEL: CLASS_LABEL, assetClass: assetClass,
     parseYahooChart: parseYahooChart, parseYahooSearch: parseYahooSearch, parseMfLatest: parseMfLatest, parseMfNavOnOrBefore: parseMfNavOnOrBefore, mfSipDates: mfSipDates, applyMfSipSchedule: applyMfSipSchedule, parseAmfiNav: parseAmfiNav,
     parseRss: parseRss, newsUrl: newsUrl, parseYahooSpark: parseYahooSpark, parseNewsJson: parseNewsJson, groupNewsUrl: groupNewsUrl, matchNewsSymbol: matchNewsSymbol, newsShortName: newsShortName, newsQuery: newsQuery, decodeEntities: decodeEntities,
-    detectDelimiter: detectDelimiter, parseCSV: parseCSV, mapHeader: mapHeader, findHeaderRow: findHeaderRow, autoMapping: autoMapping,
+    detectDelimiter: detectDelimiter, parseCSV: parseCSV, unwrapQuotedLines: unwrapQuotedLines, decodeText: decodeText, sniffFormat: sniffFormat, readImportBytes: readImportBytes, bestSheet: bestSheet, mapHeader: mapHeader, findHeaderRow: findHeaderRow, autoMapping: autoMapping,
     tableToDrafts: tableToDrafts, tableAuto: tableAuto, parsePlainText: parsePlainText, pdfItemsToLines: pdfItemsToLines,
     cleanSymbol: cleanSymbol, guessType: guessType, FIELD_ALIASES: FIELD_ALIASES,
     isSgb: isSgb, isBond: isBond, isDebt: isDebt, debtRedeemed: debtRedeemed, holdingInactive: holdingInactive, debtKind: debtKind, sgbSeriesInfo: sgbSeriesInfo, sgbInterest: sgbInterest, sgbMaturityDate: sgbMaturityDate, bondCoupon: bondCoupon, sgbMetrics: sgbMetrics, bondMetrics: bondMetrics, toDebt: toDebt, undoDebt: undoDebt, reclassifyDebt: reclassifyDebt, hasDebt: hasDebt, couponText: couponText, SGB_RATE: SGB_RATE, SGB_NAME: SGB_NAME, BOND_FREQ: BOND_FREQ,

@@ -1,10 +1,17 @@
 {
-  "version": "2.14.7",
+  "version": "2.14.8",
   "notes": [
-    "Statement imports now auto-map purchase date, ISIN, BSE code, statement unrealised P&L and realised P&L from headers. Imported realised P&L appears on each holding and in Reports › Realised P&L, and is kept separate from net worth.",
-    "The startup cover now places its title higher on phones and fills the desktop viewport with the same image."
+    "Holdings import now reads a file by what is inside it, not its name: Excel (xlsx / xlsm / ods), real Excel 97-2003 .xls, Excel HTML tables, and CSV / TSV / text in UTF-8 (with or without BOM), UTF-16 LE / BE or Windows-1252. ICICI Direct's \"Eqportfolio.xls\" (really a CSV) and exports with every line wrapped in quotes now import every row. Headers such as \"Avg.Price \", \"Realized Profit / Loss\", CMP or P&L are matched loosely; % change and day P&L columns are skipped. Rows whose own numbers agree (qty x avg = invested) stay ticked even when the code is not listed online (e.g. LTP 0 shares), and a symbol starting with NET is no longer taken for a Net total row. The review sheet shows how the file was read.",
+    "The startup title \"Dugar Family Portfolio\" sits a little lower, just under the cover's lettering, and keeps clear of the phone's home-indicator area."
   ],
   "history": [
+    {
+      "version": "2.14.8",
+      "notes": [
+        "Holdings import now reads a file by what is inside it, not its name: Excel (xlsx / xlsm / ods), real Excel 97-2003 .xls, Excel HTML tables, and CSV / TSV / text in UTF-8 (with or without BOM), UTF-16 LE / BE or Windows-1252. ICICI Direct's \"Eqportfolio.xls\" (really a CSV) and exports with every line wrapped in quotes now import every row. Headers such as \"Avg.Price \", \"Realized Profit / Loss\", CMP or P&L are matched loosely; % change and day P&L columns are skipped. Rows whose own numbers agree (qty x avg = invested) stay ticked even when the code is not listed online (e.g. LTP 0 shares), and a symbol starting with NET is no longer taken for a Net total row. The review sheet shows how the file was read.",
+        "The startup title \"Dugar Family Portfolio\" sits a little lower, just under the cover's lettering, and keeps clear of the phone's home-indicator area."
+      ]
+    },
     {
       "version": "2.14.7",
       "notes": [

@@ -1,8 +1,13 @@
-# Dugar MarketView (web app) v2.14.7
+# Dugar MarketView (web app) v2.14.8
 
 **Dugar MarketView** · Dugar Family
 
 Family portfolio tracker (stocks, MFs, FDs, PPF/EPF/NPS…). Static PWA: all data stays in the browser on the device; optional account (2.9.0) keeps an encrypted copy in the user's own Google Drive (no server).
+
+## New in 2.14.8
+
+- **Holdings import by content:** the file's bytes decide how it is read (`Core.readImportBytes`): xlsx / xlsm / ods, binary Excel 97-2003 .xls, Excel HTML tables, and CSV / TSV / text in UTF-8 (BOM or not), UTF-16 LE / BE (BOM or null-byte check) or Windows-1252. ICICI Direct `Eqportfolio.xls` (a CSV) and exports with every line in quotes import fully. Header matching ignores case, spaces and punctuation (`Avg.Price `, `Realized Profit / Loss`, CMP, P&L); % change / day P&L columns are skipped. Table rows whose numbers agree (qty × avg = invested, or qty × LTP = value) are marked verified and stay ticked even when not found online (LTP 0 shares). `NETWEB` and similar symbols are no longer skipped as "Net" total rows. ICICI codes are translated with an ICICI Breeze key's Symbol map when the API-key vault is unlocked. The review sheet shows "read as …". Test: `tests/importformats.test.js` (also checks the user's sample files when they sit in `../../files/uploads` or `$IMPORT_SAMPLES`).
+- **Cover title:** "Dugar Family Portfolio" sits a little lower (85.4% of the cover on phones, capped above the home-indicator inset; just under the lettering on desktop).
 
 ## New in 2.14.7
 

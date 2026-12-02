@@ -6,7 +6,7 @@
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
   var STATE_KEY = 'fp_state_v1', CACHE_KEY = 'fp_cache_v1';
-  var APP_VERSION = '2.14.7';
+  var APP_VERSION = '2.14.8';
   var APP_NAME = 'Dugar MarketView', APP_FAMILY = 'Dugar Family';
   var Bridge = window.AndroidBridge || null;
   // Web build: no native bridge, so HTTP goes through js/net.js (CORS relays, queue, cache)
@@ -3109,32 +3109,40 @@
   function readAsArrayBuffer(f) { return new Promise(function (res, rej) { var r = new FileReader(); r.onload = function () { res(r.result); }; r.onerror = function () { rej(r.error); }; r.readAsArrayBuffer(f); }); }
   function readAsText(f) { return new Promise(function (res, rej) { var r = new FileReader(); r.onload = function () { res(r.result); }; r.onerror = function () { rej(r.error); }; r.readAsText(f); }); }
 
+  // 2.14.8: ICICI Direct codes in a statement (ABGSHI, NIFTYAXIS…) become NSE symbols when an ICICI Breeze key's
+  // "Symbol map" (NSE symbol = ICICI code) lists them; unknown codes stay as they are and are still imported.
+  function breezeCodes(drafts) {
+    var rev = {};
+    try { liveKeys().forEach(function (k) { if (k.provider !== 'breeze' || !window.LiveData) return; var m = LiveData.codeMap(k); Object.keys(m).forEach(function (sym) { rev[m[sym]] = sym; }); }); } catch (e) { }
+    (drafts || []).forEach(function (d) { var c = C.cleanSymbol(d.symbol || ''); if (d.type === 'stock' && c && rev[c] && rev[c] !== c) { d.symbol = rev[c]; d.iciciCode = c; } });
+    return drafts || [];
+  }
+
   function importFile(f) {
     var name = (f.name || '').toLowerCase();
     toast('Reading ' + (f.name || 'file') + '…');
-    var p;
-    if (/\.pdf$/.test(name) || f.type === 'application/pdf') p = fileToText(f, function () { }).then(function (txt) {
-      var drafts = C.parsePlainText(txt);
-      return { drafts: drafts, source: f.name, rawText: txt, meta: C.textMeta(txt) };
-    });
-    else if (/^image\//.test(f.type) || /\.(jpe?g|png|webp|heic)$/.test(name)) p = fileToText(f, function (m) { toast(m); }).then(function (txt) {
-      return { drafts: C.parsePlainText(txt), source: f.name + ' · photo', rawText: txt, meta: C.textMeta(txt) };
-    });
-    else if (/\.(xlsx|xls|xlsm|ods)$/.test(name) || /sheet|excel/.test(f.type)) p = readAsArrayBuffer(f).then(function (buf) {
-      var wb = XLSX.read(buf, { type: 'array', cellDates: false });
-      var sheets = wb.SheetNames.map(function (n) { return { name: n, rows: XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: '' }) }; });
-      // choose the sheet that gives the most holdings
-      var best = null;
-      sheets.forEach(function (s) { var t = C.tableAuto(s.rows); t.sheet = s; if (!best || t.drafts.length > best.drafts.length) best = t; });
-      return { drafts: best.drafts, table: best.sheet.rows, headerIdx: best.headerIdx, mapping: best.mapping, source: f.name + ' · ' + best.sheet.name, sheets: sheets, meta: C.sheetMeta(best.sheet.rows, best.headerIdx) };
-    });
-    else p = readAsText(f).then(function (text) {
-      var delim = C.detectDelimiter(text);
-      if (delim) {
-        var rows = C.parseCSV(text, delim), t = C.tableAuto(rows);
-        if (t.drafts.length) return { drafts: t.drafts, table: rows, headerIdx: t.headerIdx, mapping: t.mapping, source: f.name, meta: C.sheetMeta(rows, t.headerIdx) };
+    // 2.14.8: the file's bytes decide how it is read (an "xls" that is really CSV, UTF-16 text, a renamed xlsx…)
+    var p = readAsArrayBuffer(f).then(function (buf) {
+      var bytes = new Uint8Array(buf), fmt = C.sniffFormat(bytes);
+      var asPdf = fmt === 'pdf' || (fmt !== 'zip' && fmt !== 'xls' && (/\.pdf$/.test(name) || f.type === 'application/pdf'));
+      // a PDF under another name / type is handed to the PDF reader as a PDF
+      var pf = fmt === 'pdf' && !/\.pdf$/.test(name) && typeof File === 'function' ? new File([buf], (f.name || 'statement') + '.pdf', { type: 'application/pdf' }) : f;
+      if (asPdf) return fileToText(pf, function () { }).then(function (txt) {
+        return { drafts: C.parsePlainText(txt), source: f.name, rawText: txt, meta: C.textMeta(txt), format: 'PDF' };
+      });
+      if (fmt === 'image') return fileToText(f, function (m) { toast(m); }).then(function (txt) {
+        return { drafts: C.parsePlainText(txt), source: f.name + ' · photo', rawText: txt, meta: C.textMeta(txt), format: 'Photo' };
+      });
+      var rd = C.readImportBytes(bytes, window.XLSX);
+      if (rd.kind === 'sheet') {
+        var best = C.bestSheet(rd.sheets);
+        if (best && (best.drafts.length || rd.sheets.length > 1 || !rd.text)) {
+          var multi = rd.sheets.length > 1 || /^Excel/.test(rd.format);
+          return { drafts: breezeCodes(best.drafts), table: best.sheet.rows, headerIdx: best.headerIdx, mapping: best.mapping, source: f.name + (multi ? ' · ' + best.sheet.name : ''), sheets: multi ? rd.sheets : null, meta: C.sheetMeta(best.sheet.rows, best.headerIdx), format: rd.format };
+        }
       }
-      return { drafts: C.parsePlainText(text), source: f.name, rawText: text, meta: C.textMeta(text) };
+      var text = rd.text || '';
+      return { drafts: breezeCodes(C.parsePlainText(text)), source: f.name, rawText: text, meta: C.textMeta(text), format: rd.format };
     });
     p.then(function (res) {
       var sample = res.rawText || (res.table || []).slice(0, 25).map(function (r) { return (r || []).join(' '); }).join('\n');
@@ -3184,7 +3192,7 @@
     var FIELDS = [['', '— ignore —'], ['symbol', 'Symbol'], ['name', 'Name'], ['isin', 'ISIN'], ['bseCode', 'BSE code'], ['folio', 'Folio no.'], ['qty', 'Quantity / units'], ['avg', 'Avg price'], ['invested', 'Invested amount'], ['ltp', 'Current price'], ['value', 'Current value'], ['date', 'Purchase date'], ['statementUnrealisedPnl', 'Unrealised P&L (statement)'], ['realizedPnl', 'Realised P&L'], ['exchange', 'Exchange'], ['member', 'Member'], ['position', 'Long/short']];
     openSheet('Review import' + (res.fileName ? ' · ' + res.fileName : ''), function (body, entry) {
       function draw() {
-        var x = '<div class="hint" style="margin-bottom:10px">Source: ' + esc(res.source) + ' · ' + drafts.length + ' rows found. Check every row before saving: fix symbols, quantities and prices, untick rows to skip.</div>';
+        var x = '<div class="hint" style="margin-bottom:10px">Source: ' + esc(res.source) + (res.format ? ' · read as ' + esc(res.format) : '') + ' · ' + drafts.length + ' rows found. Check every row before saving: fix symbols, quantities and prices, untick rows to skip.</div>';
         if (acct) { acctRows(acct, srcLabel0); x += acctCardHtml(acct, srcLabel0); }
         if (res.sheets && res.sheets.length > 1) {
           x += fld('Sheet', '<select id="p_sheet">' + res.sheets.map(function (s, i) { return '<option value="' + i + '"' + (res.source.indexOf(' · ' + s.name) > 0 ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('') + '</select>');
@@ -3250,7 +3258,7 @@
         if ($('#p_sheet', body)) $('#p_sheet', body).onchange = function () {
           var s = res.sheets[+$('#p_sheet', body).value], t = C.tableAuto(s.rows);
           res.table = s.rows; res.headerIdx = t.headerIdx; res.mapping = t.mapping; res.source = res.source.split(' · ')[0] + ' · ' + s.name;
-          drafts = t.drafts.map(function (d) { d.include = true; return d; }); draw();
+          drafts = breezeCodes(t.drafts).map(function (d) { d.include = true; return d; }); draw();
         };
         $('#p_addrow', body).onclick = function () { drafts.push({ include: true, type: 'stock', symbol: '', name: '', isin: '', bseCode: '', qty: 0, avgPrice: 0, exchange: 'NSE', position: 'long', date: '', statementUnrealisedPnl: null, realizedPnl: null }); draw(); };
         $('#p_all', body).onclick = function () { var on = !drafts.every(function (d) { return d.include; }); drafts.forEach(function (d) { d.include = on; }); draw(); };
@@ -3302,7 +3310,7 @@
       }
       function needsLookup(d) { return d.include && ((d.type === 'stock' && !C.debtKind(d) && (!d.symbol || /\s/.test(d.symbol))) || (d.type === 'mf' && !d.schemeCode)); }
       function updateCount() { var b = $('#p_save', body); if (b) b.textContent = 'Review changes (' + drafts.filter(function (d) { return d.include; }).length + ' rows) ›'; }
-      function remap() { drafts = C.tableToDrafts(res.table, res.headerIdx, res.mapping).map(function (d) { d.include = true; return d; }); draw(); }
+      function remap() { drafts = breezeCodes(C.tableToDrafts(res.table, res.headerIdx, res.mapping)).map(function (d) { d.include = true; return d; }); draw(); }
       function resolveAll() {
         var btn = $('#p_resolve', body); btn.disabled = true; btn.textContent = 'Searching…';
         var todo = drafts.filter(function (d) { return d.include && ((d.type === 'stock' && !C.debtKind(d) && (!d.symbol || /\s/.test(d.symbol) || C.isIsin(d.symbol))) || (d.type === 'mf' && !d.schemeCode)); });
