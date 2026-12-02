@@ -125,7 +125,7 @@
     var host = u.hostname, out = [];
     // 2.9.0: Google sign-in / Drive / Gmail requests carry an access token: direct only, never via a relay or custom proxy
     if (/(^|\.)(accounts\.google\.com|googleapis\.com|googleusercontent\.com)$/i.test(host)) return [{ lane: 'direct', url: url, target: host }];
-    var expect = /finance\.yahoo\.com$|mfapi\.in$|nseindia\.com$/.test(host) ? 'json' : 'text';
+    var expect = /finance\.yahoo\.com$|mfapi\.in$/.test(host) || (/nseindia\.com$/.test(host) && !/(^|\.)n?s?e?archives\.nseindia\.com$/.test(host) && !/\.(csv|xls|zip|txt)$/i.test(u.pathname)) ? 'json' : 'text'; // 2.19.0: NSE archive CSVs are text
     var relayHdr = isJinaish() ? { 'X-Return-Format': 'text' } : {};
     function relay(target) { if (cfg.relay) out.push({ lane: 'relay', url: viaRelay(target), headers: relayHdr, unwrap: expect }); }
     if (cfg.custom) out.push({ lane: 'custom', url: viaCustom(url), unwrap: expect });

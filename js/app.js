@@ -6,7 +6,7 @@
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
   var STATE_KEY = 'fp_state_v1', CACHE_KEY = 'fp_cache_v1';
-  var APP_VERSION = '2.18.1';
+  var APP_VERSION = '2.19.0';
   var APP_NAME = 'Dugar MarketView', APP_FAMILY = 'Dugar Family';
   var Bridge = window.AndroidBridge || null;
   // Web build: no native bridge, so HTTP goes through js/net.js (CORS relays, queue, cache)
@@ -1564,10 +1564,10 @@
 
   // ---------------- reports tab ----------------
   var rpSec = 'summary';
-  var RP_SECTIONS = [['summary', 'Portfolios'], ['realised', 'Realised P&L'], ['heatmaps', 'Heatmaps'], ['movers', 'Gainers / losers'], ['volume', 'Volume'], ['dayrange', 'Day high / low'], ['w52', '52-week'], ['ath', 'All-time high / low'], ['nonperf', 'Non-performers'], ['biggest', 'Biggest holdings'], ['events', 'Events & dividends'], ['share', 'Shareholding'], ['mfbroker', '🧺 MF by broker'], ['newlist', '🆕 New listings'], ['nottrading', '💤 Not trading'], ['insights', 'Insights']];
+  var RP_SECTIONS = [['summary', 'Portfolios'], ['realised', 'Realised P&L'], ['heatmaps', 'Heatmaps'], ['movers', 'Gainers / losers'], ['fiidii', '🏛️ FII / DII'], ['strategy', '⚡ One-day strategies'], ['patterns', '📐 Chart patterns'], ['volume', 'Volume'], ['dayrange', 'Day high / low'], ['w52', '52-week'], ['ath', 'All-time high / low'], ['nonperf', 'Non-performers'], ['biggest', 'Biggest holdings'], ['events', 'Events & dividends'], ['share', 'Shareholding'], ['mfbroker', '🧺 MF by broker'], ['newlist', '🆕 New listings'], ['nottrading', '💤 Not trading'], ['insights', 'Insights']];
   // 2.11.0: every report (Reports + Analysis) as a destination for the side menu, the side panel and search
   var RP_META = { summary: ['📋', 'Portfolio summary', 'Portfolios', 'portfolio summary folders'], heatmaps: ['🟩', 'Heatmaps', 'Heatmap', 'heatmap treemap indices'],
-    movers: ['🚀', 'Top movers · gainers / losers', 'Movers', 'moving shares gainers losers top movers today'], volume: ['📊', 'Volume · shockers, high, low', 'Volume', 'volume shockers high volume average turnover'],
+    movers: ['🚀', 'Top movers · gainers / losers', 'Movers', 'moving shares gainers losers top movers today'], fiidii: ['🏛️', 'FII / DII activity', 'FII / DII', 'fii dii fpi institutional net buy sell activity cash futures options open interest'], strategy: ['⚡', 'One-day bullish / bearish strategies', 'Strategies', 'cannon sword dagger momentum continuation reversal bullish bearish one day strategy setup'], patterns: ['📐', 'Chart patterns', 'Patterns', 'chart pattern triangle head shoulders flag wedge channel double top bottom rounding technical'], volume: ['📊', 'Volume · shockers, high, low', 'Volume', 'volume shockers high volume average turnover'],
     dayrange: ['↕️', 'Day high / low', 'Day range', 'intraday range'], w52: ['📈', '52-week high / low', '52-week', '52 week high low 52w near'], ath: ['🏔️', 'All-time high / low', 'ATH / ATL', 'all time high low ath atl'],
     nonperf: ['📉', 'Non-performers', 'Losers', 'non performing below cost loss'], biggest: ['🥇', 'Biggest holdings', 'Biggest', 'largest concentration weight'], events: ['📅', 'Events & dividends', 'Events', 'results board meeting dividend bonus split'],
     share: ['🧾', 'Shareholding', 'Holding %', 'promoter fii dii shareholding pattern'], realised: ['💰', 'Realised P&L', 'Realised P&L', 'realised realized profit loss sold holdings'], mfbroker: ['🧺', 'Mutual funds by broker', 'MF broker', 'mutual fund broker platform distributor angel zerodha coin ifa planet cams kfintech'],
@@ -1705,6 +1705,9 @@
     else if (sec === 'newlist') body = newListingsCard(R);
     else if (sec === 'mfbroker') body = mfBrokerReport(t);
     else if (sec === 'nottrading') body = notTradingCard(t);
+    else if (sec === 'fiidii') body = fiiDiiSection();
+    else if (sec === 'strategy') body = strategySection(t);
+    else if (sec === 'patterns') body = patternSection(t);
     else if (sec === 'insights') {
       var ins = A.insights(S, ctxFull(), Object.assign(scopeOpts(), { events: evList(), dividends: divIncome() }));
       body = '<div class="card wide"><h3>Insights <span class="badge">rule-based · not investment advice</span></h3>' + (ins.length ? ins.map(insightHtml).join('') : '<div class="muted">No flags right now.</div>') + '</div>';
@@ -1729,7 +1732,191 @@
     ensureStats(); ensureEvents(); if (sec === 'heatmaps') loadIndices();
     if (sec === 'nottrading') ensureVol();
     if (sec === 'volume') ensureAvgVol();
+    if (sec === 'fiidii') { ensureFiiDii(); bindFiiDii(el); }
+    if (sec === 'strategy' || sec === 'patterns') { ensureSignals(); bindSignals(el); }
   }
+  // ---------------- 2.19.0: FII / DII activity, one-day strategies, chart patterns ----------------
+  function sigUniverse() { return (S.settings && S.settings.sigUniverse) || 'held'; }
+  function heldStockSet(scoped) {
+    var set = {};
+    S.holdings.forEach(function (h) { if (h.type === 'stock' && h.symbol && h.position !== 'short' && h.status !== 'unlisted' && h.status !== 'delisted' && (!scoped || inScope(h.memberId))) set[C.yahooSymbol(h.symbol, h.exchange)] = h; });
+    return set;
+  }
+  function majorSyms() { return (C.CAP_LARGE_LIST || []).slice(0, 100).map(function (s) { return C.yahooSymbol(s, 'NSE'); }); }
+  var SIG = { job: null, done: 0, total: 0, err: '' };
+  function sigFresh(e) {
+    if (!e || !e.ts) return false;
+    if (istDayKey(e.ts) !== istDayKey()) return false;
+    var ist = new Date(Date.now() + 19800000), mins = ist.getUTCHours() * 60 + ist.getUTCMinutes();
+    return !(mins >= 555 && mins <= 940 && Date.now() - e.ts > 30 * 60000); // during market hours, rescan after 30 min
+  }
+  function ensureSignals(force) {
+    if (SIG.job) return SIG.job;
+    CACHE.sig = CACHE.sig || {};
+    var want = Object.keys(heldStockSet(false));
+    if (sigUniverse() !== 'held') majorSyms().forEach(function (y) { if (want.indexOf(y) < 0) want.push(y); });
+    var syms = want.filter(function (y) { return force || !sigFresh(CACHE.sig[y]); });
+    if (!syms.length) return Promise.resolve();
+    var batches = []; for (var i = 0; i < syms.length; i += 20) batches.push(syms.slice(i, i + 20));
+    SIG.done = 0; SIG.total = syms.length; SIG.err = '';
+    SIG.job = pool(batches, 2, function (b) {
+      return yahoo('/v7/finance/spark?symbols=' + b.map(encodeURIComponent).join(',') + '&range=1y&interval=1d').then(function (t) {
+        var B = Signals.bars(t);
+        b.forEach(function (y) {
+          var bb = B[y];
+          if (!bb || bb.c.length < 60) { CACHE.sig[y] = { ts: Date.now(), s: [], p: [], n: bb ? bb.c.length : 0 }; return; }
+          var k = bb.c.length - 1;
+          CACHE.sig[y] = { ts: Date.now(), at: bb.t[k], c: bb.c[k], chg: (bb.c[k] / bb.c[k - 1] - 1) * 100, s: Signals.strategies(bb), p: Signals.patterns(bb), n: bb.c.length };
+        });
+      }, function (e) { SIG.err = (e && e.message) || 'Yahoo unavailable'; }).then(function () { SIG.done += b.length; if (tab === 'reports' && (rpSec === 'strategy' || rpSec === 'patterns')) render(true); });
+    }).then(function () { SIG.job = null; saveCache(); if (tab === 'reports') render(true); }, function () { SIG.job = null; });
+    return SIG.job;
+  }
+  function sigRows(t, pick) {
+    var held = heldStockSet(true), uni = sigUniverse(), list = [];
+    var keys = uni === 'major' ? majorSyms() : Object.keys(held);
+    if (uni === 'both') majorSyms().forEach(function (y) { if (keys.indexOf(y) < 0) keys.push(y); });
+    keys.forEach(function (y) {
+      var e = (CACHE.sig || {})[y]; if (!e) return;
+      var h = held[y];
+      (pick(e) || []).forEach(function (hit) {
+        list.push({ ys: y, hit: hit, held: !!h, label: h ? C.stockLabel(h) : y.replace(/\.(NS|BO)$/, ''), price: e.c, chg: e.chg, at: e.at });
+      });
+    });
+    return list;
+  }
+  function sigHead(kind) {
+    var uni = sigUniverse(), held = Object.keys(heldStockSet(true)).length;
+    var any = Object.keys(CACHE.sig || {}).map(function (k) { return CACHE.sig[k]; }).filter(function (e) { return e && e.at; });
+    var at = any.reduce(function (m, e) { return Math.max(m, e.at || 0); }, 0);
+    var x = '<div class="card wide sig-top"><div class="row between wrap gap"><div class="chips sig-uni">' +
+      [['held', 'My stocks · ' + held], ['major', 'Major stocks · Nifty 100'], ['both', 'Both']].map(function (u) { return '<button type="button" class="chip' + (uni === u[0] ? ' on' : '') + '" data-siguni="' + u[0] + '">' + esc(u[1]) + '</button>'; }).join('') +
+      '</div><button type="button" class="btn sm ghost" id="sigReload">⟳ Rescan</button></div>';
+    if (SIG.job) x += '<div class="pstat">🔎 Scanning daily charts <span>' + SIG.done + ' / ' + SIG.total + '</span><div class="prog"><i style="width:' + (SIG.total ? SIG.done / SIG.total * 100 : 0).toFixed(0) + '%"></i></div></div>';
+    else if (SIG.err) x += '<p class="hint warn-t">Some charts did not load (' + esc(SIG.err) + '). Tap Rescan to try again.</p>';
+    x += '<p class="hint" style="margin:6px 0 0">' + (at ? 'Based on daily closes up to ' + fmtDay(at) + '. ' : '') + (kind === 'strategy' ? 'Setups for the next trading session.' : 'Patterns from swing highs / lows over the last ~6 months.') + ' Rule-based screens on Yahoo daily data, not investment advice.</p></div>';
+    return x;
+  }
+  var sigBias = 'bull', patOpen = {};
+  function sigTable(id, rows, extraCol) {
+    var cols = [{ k: 's', label: 'Stock', v: function (r) { return r.label; }, td: function (r) { return '<td class="nm"><b>' + esc(r.label) + '</b>' + (r.held ? ' <span class="badge">HELD</span>' : '') + '<small>' + esc(r.hit.why) + '</small></td>'; } },
+      { k: 'p', label: 'Price', num: 1, v: function (r) { return r.price; }, td: function (r) { return '<td class="num">' + (isFinite(r.price) ? C.fmtINR(r.price) : '—') + '</td>'; } },
+      { k: 'c', label: 'Day', num: 1, v: function (r) { return r.chg; }, td: function (r) { return fmtPctCell(r.chg, 6); } }];
+    if (extraCol) cols.push(extraCol);
+    return tableHtml(id, cols, rows, { sort: 'c', rowAttr: function (r) { return ' data-sigsym="' + esc(r.ys) + '"'; }, empty: SIG.job ? 'Scanning…' : 'No stocks right now' });
+  }
+  function strategySection(t) {
+    var rows = sigRows(t, function (e) { return e.s; });
+    var x = sigHead('strategy');
+    x += '<div class="chips sig-bias">' + [['bull', '🟢 Bullish'], ['bear', '🔴 Bearish']].map(function (b) { var n = rows.filter(function (r) { return r.hit.bias === b[0]; }).length; return '<button type="button" class="chip' + (sigBias === b[0] ? ' on' : '') + '" data-sigbias="' + b[0] + '">' + b[1] + ' · ' + n + '</button>'; }).join('') + '</div>';
+    Signals.STRATS.filter(function (s) { return s.bias === sigBias; }).forEach(function (s) {
+      var rs = rows.filter(function (r) { return r.hit.k === s.k; });
+      x += '<div class="card wide sig-card"><h3>' + s.icon + ' ' + esc(s.label) + ' <span class="muted small">' + rs.length + ' stock' + (rs.length === 1 ? '' : 's') + '</span></h3><p class="hint" style="margin-top:0">' + esc(s.what) + '</p>' + sigTable('sg_' + s.k, rs) + '</div>';
+    });
+    return x;
+  }
+  function patternSection(t) {
+    var rows = sigRows(t, function (e) { return e.p; });
+    var x = sigHead('patterns');
+    var stageCol = { k: 'st', label: 'Status', v: function (r) { return r.hit.stage; }, td: function (r) { var b = r.hit.bias, st = r.hit.stage; return '<td><span class="badge ' + (b === 'bull' ? 'pos' : b === 'bear' ? 'neg' : '') + '">' + esc(r.hit.name) + '</span><small>' + (st === 'breakout' ? '⬆ Breakout' : st === 'breakdown' ? '⬇ Breakdown' : '… Forming') + '</small></td>'; } };
+    Signals.PATTERNS.forEach(function (P) {
+      var rs = rows.filter(function (r) { return r.hit.k === P.k; }), open = !!patOpen[P.k];
+      x += '<div class="card wide pat-card' + (open ? ' open' : '') + '"><button type="button" class="pat-head" data-patk="' + P.k + '"><span class="pat-ic">' + P.icon + '</span><span class="pat-t"><b>' + esc(P.label) + '</b><small>' + esc(P.what) + '</small></span><span class="pat-n">' + rs.length + ' stock' + (rs.length === 1 ? '' : 's') + ' ' + (open ? '▴' : '▾') + '</span></button>' +
+        (open ? sigTable('pt_' + P.k, rs, stageCol) : '') + '</div>';
+    });
+    return x;
+  }
+  function bindSignals(el) {
+    $$('[data-siguni]', el).forEach(function (b) { b.onclick = function () { S.settings.sigUniverse = b.getAttribute('data-siguni'); save(); ensureSignals(); renderReports(el); }; });
+    $$('[data-sigbias]', el).forEach(function (b) { b.onclick = function () { sigBias = b.getAttribute('data-sigbias'); renderReports(el); }; });
+    $$('[data-patk]', el).forEach(function (b) { b.onclick = function () { var k = b.getAttribute('data-patk'); patOpen[k] = !patOpen[k]; renderReports(el); }; });
+    var rl = $('#sigReload', el); if (rl) rl.onclick = function () { ensureSignals(true); renderReports(el); };
+    $$('tr[data-sigsym]', el).forEach(function (tr) { tr.onclick = function () {
+      var ys = tr.getAttribute('data-sigsym');
+      if (heldStockSet(false)[ys]) return openStockBySym(ys);
+      window.open('https://www.nseindia.com/get-quotes/equity?symbol=' + encodeURIComponent(ys.replace(/\.(NS|BO)$/, '')), '_blank', 'noopener');
+    }; });
+  }
+
+  // FII / DII: NSE cash-market provisional figures (Rs crore) + FII F&O open interest from the participant-wise OI file (contracts)
+  var FD = { job: null, err: '', oiErr: '' };
+  function nseDayKeys(n) { // last n trading days (IST), newest first, today included only after 6 pm
+    var out = [], d = new Date(Date.now() + 19800000);
+    if (d.getUTCHours() < 18) d.setUTCDate(d.getUTCDate() - 1);
+    for (var g = 0; out.length < n && g < 20; g++, d.setUTCDate(d.getUTCDate() - 1)) {
+      var k = d.toISOString().slice(0, 10), wd = d.getUTCDay();
+      if (wd === 0 || wd === 6 || (window.Holidays && Holidays.isHoliday(k))) continue;
+      out.push(k);
+    }
+    return out;
+  }
+  function oiUrl(k, host) { var p = k.split('-'); return 'https://' + host + '/content/nsccl/fao_participant_oi_' + p[2] + p[1] + p[0] + '.csv'; }
+  function fetchOI(k) {
+    CACHE.fiiOI = CACHE.fiiOI || {};
+    if (CACHE.fiiOI[k]) return Promise.resolve(CACHE.fiiOI[k]);
+    return httpGet(oiUrl(k, 'nsearchives.nseindia.com')).catch(function () { return httpGet(oiUrl(k, 'archives.nseindia.com')); }).then(function (t) {
+      var r = Signals.parseParticipantOI(t); r.key = k; CACHE.fiiOI[k] = r;
+      var ks = Object.keys(CACHE.fiiOI).sort(); while (ks.length > 12) delete CACHE.fiiOI[ks.shift()];
+      return r;
+    });
+  }
+  function ensureFiiDii(force) {
+    if (FD.job) return FD.job;
+    CACHE.fiidii = CACHE.fiidii || { hist: {} };
+    var c = CACHE.fiidii, fresh = c.ts && Date.now() - c.ts < (c.date && fdKey(c.date) === nseDayKeys(1)[0] ? 6 * 3600000 : 20 * 60000);
+    var keys = nseDayKeys(3), needOI = !(CACHE.fiiOI || {})[keys[0]] || !(CACHE.fiiOI || {})[keys[1]];
+    if (fresh && !needOI && !force) return Promise.resolve();
+    FD.err = ''; FD.oiErr = '';
+    var cash = (fresh && !force) ? Promise.resolve() : httpGet('https://www.nseindia.com/api/fiidiiTradeReact').then(function (t) {
+      var r = Signals.parseFiiDii(t);
+      c.ts = Date.now(); c.date = r.date; c.fii = r.fii; c.dii = r.dii;
+      if (r.date) { c.hist[fdKey(r.date)] = { fii: r.fii.net, dii: r.dii ? r.dii.net : null }; var hk = Object.keys(c.hist).sort(); while (hk.length > 60) delete c.hist[hk.shift()]; }
+    }, function (e) { FD.err = (e && e.message) || 'NSE unavailable'; });
+    // newest OI file may not be out yet: walk back until two consecutive days load
+    var oi = fetchOI(keys[0]).then(function () { return fetchOI(keys[1]); }, function () { return fetchOI(keys[1]).then(function () { return fetchOI(keys[2]); }); })
+      .catch(function (e) { FD.oiErr = (e && e.message) || 'NSE archive unavailable'; });
+    FD.job = Promise.all([cash, oi]).then(function () { FD.job = null; saveCache(); if (tab === 'reports' && rpSec === 'fiidii') render(true); });
+    return FD.job;
+  }
+  var MON = { JAN: '01', FEB: '02', MAR: '03', APR: '04', MAY: '05', JUN: '06', JUL: '07', AUG: '08', SEP: '09', OCT: '10', NOV: '11', DEC: '12' };
+  function fdKey(s) { var m = String(s).match(/(\d{1,2})[-\s]([A-Za-z]{3})[a-z]*[-\s,]+(\d{4})/); return m ? m[3] + '-' + MON[m[2].toUpperCase()] + '-' + ('0' + m[1]).slice(-2) : String(s); }
+  function crS(v) { return isFinite(v) ? (v > 0 ? '+' : v < 0 ? '−' : '') + C.fmtNum(Math.abs(v), 2) : '—'; }
+  function fdBar(v, max) { var w = Math.min(50, Math.abs(v) / (max || 1) * 50); return '<span class="fd-bar"><i class="' + (v >= 0 ? 'pos' : 'neg') + '" style="width:' + w.toFixed(1) + '%;' + (v >= 0 ? 'left:50%' : 'right:50%') + '"></i></span>'; }
+  function fiiDiiSection() {
+    var c = CACHE.fiidii || {}, x = '';
+    x += '<div class="card wide fd-card"><div class="row between wrap gap"><h3 style="margin:0">🏛️ FII / DII activity <span class="muted small">' + (c.date ? esc(c.date) : '') + ' · net buy / (sell), ₹ crore</span></h3><button type="button" class="btn sm ghost" id="fdReload">⟳ Reload</button></div>';
+    if (FD.job && !c.fii) x += '<div class="pstat">Loading from NSE…</div>';
+    if (FD.err) x += '<p class="hint warn-t">NSE cash figures did not load (' + esc(FD.err) + ').</p>';
+    if (c.fii) {
+      var rows = [['FII / FPI · cash (prov.)', c.fii], ['DII · cash (prov.)', c.dii]].filter(function (r) { return r[1]; });
+      var mx = Math.max.apply(null, rows.map(function (r) { return Math.abs(r[1].net); }));
+      x += '<div class="fd-rows">' + rows.map(function (r) { return '<div class="fd-row"><span class="fd-l">' + r[0] + '<small>Buy ' + C.fmtNum(r[1].buy, 2) + ' · Sell ' + C.fmtNum(r[1].sell, 2) + '</small></span>' + fdBar(r[1].net, mx) + '<b class="' + cls(r[1].net) + '">' + crS(r[1].net) + '</b></div>'; }).join('') + '</div>';
+    }
+    x += '</div>';
+    // F&O open interest
+    var ks = Object.keys(CACHE.fiiOI || {}).sort().reverse(), a = ks[0] && CACHE.fiiOI[ks[0]], b = ks[1] && CACHE.fiiOI[ks[1]];
+    x += '<div class="card wide fd-card"><h3>📜 FII derivatives · open interest <span class="muted small">' + (a ? esc(a.asOn || fmtDay(Date.parse(a.key))) : '') + ' · contracts' + (b ? ' · change vs ' + esc(b.asOn || b.key) : '') + '</span></h3>';
+    if (!a) x += FD.job ? '<div class="pstat">Loading NSE participant-wise OI…</div>' : '<p class="hint warn-t">NSE F&amp;O file did not load' + (FD.oiErr ? ' (' + esc(FD.oiErr) + ')' : '') + '.</p>';
+    else {
+      var f = a.fii, p = b ? b.fii : null;
+      var items = [['Index futures', f.idxFutLong, f.idxFutShort, p && p.idxFutLong, p && p.idxFutShort], ['Stock futures', f.stkFutLong, f.stkFutShort, p && p.stkFutLong, p && p.stkFutShort],
+        ['Index calls', f.idxCallLong, f.idxCallShort, p && p.idxCallLong, p && p.idxCallShort], ['Index puts', f.idxPutLong, f.idxPutShort, p && p.idxPutLong, p && p.idxPutShort]];
+      var mx2 = Math.max.apply(null, items.map(function (r) { return Math.abs(r[1] - r[2]) || 1; }));
+      x += '<div class="fd-rows">' + items.map(function (r) {
+        var net = r[1] - r[2], chg = p ? net - (r[3] - r[4]) : NaN, lp = r[1] + r[2] ? r[1] / (r[1] + r[2]) * 100 : NaN;
+        return '<div class="fd-row"><span class="fd-l">FII ' + r[0] + '<small>Long ' + C.fmtNum(r[1], 0) + ' · Short ' + C.fmtNum(r[2], 0) + (isFinite(lp) ? ' · ' + lp.toFixed(0) + '% long' : '') + '</small></span>' + fdBar(net, mx2) +
+          '<b class="' + cls(net) + '">' + crS(net).replace(/\.00$/, '') + (isFinite(chg) ? '<small class="' + cls(chg) + '">' + (chg > 0 ? '+' : chg < 0 ? '−' : '') + C.fmtNum(Math.abs(chg), 0) + ' d/d</small>' : '') + '</b></div>';
+      }).join('') + '</div><p class="hint">Net = long − short open contracts held by FIIs (NSE participant-wise OI). For index puts, a net long position is a bearish hedge.</p>';
+    }
+    x += '</div>';
+    var hk = Object.keys((c.hist) || {}).sort().reverse();
+    if (hk.length > 1) x += '<div class="card wide"><h3>📅 Recent days <span class="muted small">₹ crore · collected as you open this report</span></h3><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Date</th><th class="num">FII / FPI</th><th class="num">DII</th></tr></thead><tbody>' +
+      hk.slice(0, 20).map(function (k) { var r = c.hist[k]; return '<tr><td>' + fmtDay(Date.parse(k)) + '</td><td class="num ' + cls(r.fii) + '">' + crS(r.fii) + '</td><td class="num ' + cls(r.dii) + '">' + crS(r.dii) + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
+    x += '<p class="hint">Cash figures are NSE\'s provisional numbers for NSE, BSE and MSEI combined, published after market hours (about 6–7 pm). The F&amp;O file comes out in the evening too.</p>';
+    return x;
+  }
+  function bindFiiDii(el) { var b = $('#fdReload', el); if (b) b.onclick = function () { ensureFiiDii(true); toast('Reloading from NSE…'); renderReports(el); }; }
+
   // 2.11.0: Reports › Mutual funds by broker (broker / distributor / platform of each fund)
   function mfBrokerReport(t) {
     var rows = t.rows.filter(function (r) { return r.type === 'mf'; });

@@ -1,8 +1,11 @@
-# Dugar MarketView (web app) v2.18.1
+# Dugar MarketView (web app) v2.19.0
 
 **Dugar MarketView** · Dugar Family
 
 Family portfolio tracker (stocks, MFs, FDs, PPF/EPF/NPS…). Static PWA: all data stays in the browser on the device; optional account (2.9.0) keeps an encrypted copy in the user's own Google Drive (no server).
+
+## New in 2.19.0
+- Reports › FII / DII (NSE cash provisional + FII F&O open interest), One-day strategies (Cannon / Sword / Dagger and bearish setups), Chart patterns (triangle, H&S, flag, wedge, channel, multiple top/bottom, rounding). Scans held stocks, Nifty 100 or both (js/signals.js, tests/signals.test.js).
 
 ## New in 2.18.1
 - Stocks list: Value, Today (middle) and Gain on the right; LTP and Avg cost on the left; Unrealised and Realised P&L on one line under each stock.

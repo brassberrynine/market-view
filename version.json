@@ -1,9 +1,15 @@
 {
-  "version": "2.18.1",
+  "version": "2.19.0",
   "notes": [
-    "Stocks list rearranged: Value, Today's change (middle) and Gain on the right; LTP and average cost on the left; unrealised and realised P&L together on one line under the stock."
+    "Reports: three new reports. FII / DII activity (NSE cash provisional, ₹ crore, plus FII F&O open interest with day-on-day change). One-day strategies: bullish Cannon (momentum), Sword (continuation) and Dagger (reversal), plus bearish setups. Chart patterns: triangle, head & shoulders, flag, wedge, channel, multiple top / bottom and rounding. Each scans your stocks, the Nifty 100, or both."
   ],
   "history": [
+    {
+      "version": "2.19.0",
+      "notes": [
+        "Reports: three new reports. FII / DII activity (NSE cash provisional, ₹ crore, plus FII F&O open interest with day-on-day change). One-day strategies: bullish Cannon (momentum), Sword (continuation) and Dagger (reversal), plus bearish setups. Chart patterns: triangle, head & shoulders, flag, wedge, channel, multiple top / bottom and rounding. Each scans your stocks, the Nifty 100, or both."
+      ]
+    },
     {
       "version": "2.18.1",
       "notes": [
