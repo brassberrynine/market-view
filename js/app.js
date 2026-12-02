@@ -6,7 +6,7 @@
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
   var STATE_KEY = 'fp_state_v1', CACHE_KEY = 'fp_cache_v1';
-  var APP_VERSION = '2.16.1';
+  var APP_VERSION = '2.16.2';
   var APP_NAME = 'Dugar MarketView', APP_FAMILY = 'Dugar Family';
   var Bridge = window.AndroidBridge || null;
   // Web build: no native bridge, so HTTP goes through js/net.js (CORS relays, queue, cache)
@@ -3237,7 +3237,7 @@
     // 2.14.2: account details read from the statement (holder, BO ID, DP, address, phone…): Create / Fill ticks at the top
     var acct = openAcct(res);
     if (acct && acct.mid === '__new') defaultMember = '__stmt';
-    var FIELDS = [['', '— ignore —'], ['symbol', 'Symbol'], ['name', 'Name'], ['isin', 'ISIN'], ['bseCode', 'BSE code'], ['folio', 'Folio no.'], ['qty', 'Quantity / units'], ['avg', 'Avg price'], ['invested', 'Invested amount'], ['ltp', 'Current price'], ['value', 'Current value'], ['date', 'Purchase date'], ['statementUnrealisedPnl', 'Unrealised P&L (statement)'], ['realizedPnl', 'Realised P&L'], ['exchange', 'Exchange'], ['member', 'Member'], ['position', 'Long/short']];
+    var FIELDS = [['', '— ignore —'], ['symbol', 'Symbol'], ['name', 'Name'], ['isin', 'ISIN'], ['bseCode', 'BSE code'], ['folio', 'Folio no.'], ['schemeCode', 'AMFI scheme code'], ['qty', 'Quantity / units'], ['avg', 'Avg price'], ['invested', 'Invested amount'], ['ltp', 'Current price'], ['value', 'Current value'], ['date', 'Purchase date'], ['statementUnrealisedPnl', 'Unrealised P&L (statement)'], ['realizedPnl', 'Realised P&L'], ['exchange', 'Exchange'], ['member', 'Member'], ['position', 'Long/short']];
     openSheet('Review import' + (res.fileName ? ' · ' + res.fileName : ''), function (body, entry) {
       function draw() {
         var x = '<div class="hint" style="margin-bottom:10px">Source: ' + esc(res.source) + (res.format ? ' · read as ' + esc(res.format) : '') + ' · ' + drafts.length + ' rows found. Check every row before saving: fix symbols, quantities and prices, untick rows to skip.</div>';

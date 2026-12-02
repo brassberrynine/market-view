@@ -1,9 +1,15 @@
 {
-  "version": "2.16.1",
+  "version": "2.16.2",
   "notes": [
-    "Import: when a file has a holder-name (Member) column, each row now goes to that person's own folder by default (Use \"member\" column from file is pre-selected), instead of the main folder. You can still pick one folder for all rows."
+    "Import: a file can now carry an \"AMFI scheme code\" column (also read as Scheme code / AMFI code). Each fund is then priced by its exact plan and option (Regular / Direct, Growth / IDCW) instead of a name search, so the value matches your statement."
   ],
   "history": [
+    {
+      "version": "2.16.2",
+      "notes": [
+        "Import: a file can now carry an \"AMFI scheme code\" column (also read as Scheme code / AMFI code). Each fund is then priced by its exact plan and option (Regular / Direct, Growth / IDCW) instead of a name search, so the value matches your statement."
+      ]
+    },
     {
       "version": "2.16.1",
       "notes": [

@@ -944,6 +944,8 @@
     symbol: ['symbol', 'nse code', 'scrip symbol', 'stock symbol', 'trading code', 'security symbol', 'stock code', 'security code', 'scrip id', 'trading symbol', 'tradingsymbol', 'scrip', 'scrip code', 'ticker', 'stock symbol', 'nse symbol', 'instrument', 'stock'],
     name: ['name', 'scrip name', 'scrip description', 'security description', 'instrument name', 'company', 'company name', 'security', 'security name', 'stock name', 'scheme', 'scheme name', 'fund', 'fund name', 'description', 'isin description', 'particulars'],
     isin: ['isin', 'isin code', 'isin no', 'isin number'],
+    // 2.16.2: AMFI scheme code column prices a fund by its exact plan / option (no name search)
+    schemeCode: ['scheme code', 'amfi code', 'amfi scheme code', 'amfi', 'schemecode', 'mf scheme code'],
     bseCode: ['bse code', 'bse scrip code', 'bse scrip id'],
     folio: ['folio', 'folio no', 'folio no.', 'folio number', 'folio num', 'folio id', 'account folio'],
     qty: ['qty', 'quantity', 'current qty', 'quantity held', 'holding qty', 'net balance', 'closing balance', 'closing qty', 'total quantity', 'settled qty', 'dp qty', 'demat qty', 'qty.', 'shares', 'no of shares', 'no. of shares', 'units', 'balance', 'current bal', 'free bal', 'holding', 'holdings', 'quantity available', 'total qty', 'net qty', 'available qty', 'balance units', 'closing balance'],
@@ -1099,12 +1101,14 @@
         realizedPnl: num(r.realizedPnl),
         position: (/short|sell/i.test(String(r.position || '')) || qty < 0) ? 'short' : 'long',
         memberName: r.member ? String(r.member).trim() : '',
-        folio: r.folio !== undefined && r.folio !== null ? String(r.folio).replace(/\.0+$/, '').trim() : ''
+        folio: r.folio !== undefined && r.folio !== null ? String(r.folio).replace(/\.0+$/, '').trim() : '',
+        schemeCode: /^\d{5,6}$/.test(String(r.schemeCode === undefined || r.schemeCode === null ? '' : r.schemeCode).replace(/\.0+$/, '').trim()) ? String(r.schemeCode).replace(/\.0+$/, '').trim() : ''
       };
       if (d.symbol && (/\s/.test(d.symbol) || d.symbol.length > 20)) { if (!d.name) d.name = cleanSecName(r.symbol); d.symbol = ''; }
       if (d.name) d.name = cleanSecName(d.name) || d.name;
       if (!d.symbol && d.name && /^[A-Z0-9&\-]{2,20}$/.test(d.name.trim())) d.symbol = d.name.trim();
-      d.type = guessType(d);
+      d.type = d.schemeCode ? 'mf' : guessType(d);
+      if (!d.schemeCode) delete d.schemeCode;
       if (isNaN(val)) val = null;
       d.value = val;
       // 2.14.8: the statement's own numbers agree (qty x avg = invested, or qty x LTP = market value): a real holding
