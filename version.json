@@ -1,9 +1,15 @@
 {
-  "version": "2.17.0",
+  "version": "2.17.1",
   "notes": [
-    "Every mutual fund scheme (about 8,900 AMFI schemes with code and ISIN) is now saved inside the app, so fund search is instant and works offline. Imports match a fund's ISIN to its exact scheme first. The list is refreshed with each app update (tools/build_mf_schemes.py); new funds not yet in it are still found online."
+    "Mutual fund value now uses the latest AMFI NAV. mfapi.in is often a day behind; when a fund's NAV is older than the last trading day's, the app reads AMFI's own NAV file and takes the newer NAV (it was showing ₹41.91 L on 1 Dec NAV instead of ₹41.63 L on 2 Dec NAV)."
   ],
   "history": [
+    {
+      "version": "2.17.1",
+      "notes": [
+        "Mutual fund value now uses the latest AMFI NAV. mfapi.in is often a day behind; when a fund's NAV is older than the last trading day's, the app reads AMFI's own NAV file and takes the newer NAV (it was showing ₹41.91 L on 1 Dec NAV instead of ₹41.63 L on 2 Dec NAV)."
+      ]
+    },
     {
       "version": "2.17.0",
       "notes": [

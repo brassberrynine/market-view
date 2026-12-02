@@ -6,7 +6,7 @@
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
   var STATE_KEY = 'fp_state_v1', CACHE_KEY = 'fp_cache_v1';
-  var APP_VERSION = '2.17.0';
+  var APP_VERSION = '2.17.1';
   var APP_NAME = 'Dugar MarketView', APP_FAMILY = 'Dugar Family';
   var Bridge = window.AndroidBridge || null;
   // Web build: no native bridge, so HTTP goes through js/net.js (CORS relays, queue, cache)
@@ -247,10 +247,22 @@
     var gap = (Date.parse(kn) - Date.parse(ko)) / 86400000;
     return gap > 0 && gap <= 7 ? old.nav : NaN;
   }
+  // the newest NAV day that can exist: the last weekday before today (IST); AMCs publish a day's NAV that night
+  function navExpectedKey() {
+    var d = new Date(Date.now() + 5.5 * 3600000); d.setUTCHours(0, 0, 0, 0);
+    do { d = new Date(d.getTime() - 86400000); } while (d.getUTCDay() === 0 || d.getUTCDay() === 6);
+    return d.toISOString().slice(0, 10);
+  }
   function fetchAmfi(codes) {
     return httpGet('https://www.amfiindia.com/spages/NAVAll.txt').then(function (t) {
       var m = C.parseAmfiNav(t, codes);
-      Object.keys(m).forEach(function (c) { m[c].ts = Date.now(); m[c].prevNav = amfiPrevNav(CACHE.navs[c], m[c]); CACHE.navs[c] = m[c]; });
+      Object.keys(m).forEach(function (c) {
+        var old = CACHE.navs[c];
+        // 2.17.1: never replace a newer NAV with an older one
+        if (old && C.navDayKey(old.date) && C.navDayKey(m[c].date) && C.navDayKey(m[c].date) < C.navDayKey(old.date)) { delete m[c]; return; }
+        if (old && C.navDayKey(old.date) === C.navDayKey(m[c].date)) { m[c].prevNav = old.prevNav; } else m[c].prevNav = amfiPrevNav(old, m[c]);
+        m[c].ts = Date.now(); CACHE.navs[c] = m[c];
+      });
       return m;
     });
   }
@@ -482,6 +494,11 @@
     var p2 = pool(navCodes, 4, function (c) { return fetchNav(c).catch(function () { return 'fail:' + c; }); }).then(function (res) {
       var failed = res.filter(function (r) { return typeof r === 'string'; }).map(function (r) { return r.slice(5); });
       if (failed.length) return fetchAmfi(failed).catch(function () { errs++; });
+    }).then(function () {
+      // 2.17.1: mfapi.in is often a day behind AMFI (at night it still had the day-before NAV). When a fund's NAV is
+      // older than the last weekday's, read AMFI's NAVAll once and take its NAV where it is newer.
+      var want = navExpectedKey(), stale = codes.filter(function (c) { var n = CACHE.navs[c]; return n && C.navDayKey(n.date) && C.navDayKey(n.date) < want; });
+      if (stale.length) return fetchAmfi(stale).catch(function () { });
     });
     // 2.6: your API keys run alongside Yahoo / NAVs (they do not wait for the public relays)
     var p0 = refreshLive(opts.force).then(function (n) { if (n) render(true); }, function () { });
