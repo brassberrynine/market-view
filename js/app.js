@@ -6,7 +6,7 @@
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
   var STATE_KEY = 'fp_state_v1', CACHE_KEY = 'fp_cache_v1';
-  var APP_VERSION = '2.16.2';
+  var APP_VERSION = '2.16.3';
   var APP_NAME = 'Dugar MarketView', APP_FAMILY = 'Dugar Family';
   var Bridge = window.AndroidBridge || null;
   // Web build: no native bridge, so HTTP goes through js/net.js (CORS relays, queue, cache)
@@ -4103,7 +4103,7 @@
           }
           html += '<div class="sync-counts"><div class="sc add"><b>' + d.added.length + '</b><small>Added</small></div><div class="sc upd"><b>' + d.updated.length + '</b><small>Updated</small></div><div class="sc rem"><b>' + d.removed.length + '</b><small>Removed (sold)</small></div><div class="sc same"><b>' + d.unchanged.length + '</b><small>Unchanged</small></div></div>';
           if (d.added.length) html += '<details open class="sync-list"><summary>➕ Added (' + d.added.length + ')</summary>' + d.added.map(function (x) { return '<div class="sl add"><b>' + esc(label(x)) + '</b><span>' + q(x) + (x.type !== 'mf' && x.avgPrice ? ' @ ' + C.fmtNum(x.avgPrice) : '') + '</span></div>'; }).join('') + '</details>';
-          if (d.updated.length) html += '<details open class="sync-list"><summary>✏️ Updated (' + d.updated.length + ')</summary>' + d.updated.map(function (u) { return '<div class="sl upd"><b>' + esc(label(u.h)) + '</b><span>' + u.changes.map(function (c) { return esc(c.f) + ' ' + C.fmtNum(c.from, 3) + ' → ' + C.fmtNum(c.to, 3); }).join(' · ') + '</span></div>'; }).join('') + '</details>';
+          if (d.updated.length) html += '<details open class="sync-list"><summary>✏️ Updated (' + d.updated.length + ')</summary>' + d.updated.map(function (u) { return '<div class="sl upd"><b>' + esc(label(u.h)) + '</b><span>' + u.changes.map(function (c) { return esc(c.f) + ' ' + (c.f === 'Scheme code' ? esc(c.from || '—') + ' → ' + esc(c.to) : C.fmtNum(c.from, 3) + ' → ' + C.fmtNum(c.to, 3)); }).join(' · ') + '</span></div>'; }).join('') + '</details>';
           if (d.removed.length) html += '<details open class="sync-list"><summary>🗑 Removed · sold (' + d.removed.length + ')</summary>' + d.removed.map(function (h) { return '<div class="sl rem"><b>' + esc(label(h)) + '</b><span>' + q(h) + (h.source ? ' · ' + esc(h.source) : ' · untagged') + '</span></div>'; }).join('') + '</details>';
           if (d.skipped.length) html += '<details class="sync-list"><summary>⚠️ Skipped, need symbol / scheme code (' + d.skipped.length + ')</summary>' + d.skipped.map(function (x) { return '<div class="sl"><b>' + esc(x.name || x.isin || '?') + '</b><span>' + q(x) + '</span></div>'; }).join('') + '<div class="hint">Go back and use “Find symbols” or type them in.</div></details>';
           html += '</div>';
@@ -4126,7 +4126,7 @@
             if (h.type === 'mf') { h.units = +x.qty; var inv = +x.invested || (x.avgPrice ? x.avgPrice * x.qty : 0); if (inv) h.invested = inv; }
             else { h.qty = +x.qty; if (+x.avgPrice > 0) h.avgPrice = +x.avgPrice; if (+x.ltp > 0) h.lastPrice = +x.ltp; else if (+x.value > 0 && +x.qty > 0) h.lastPrice = +x.value / +x.qty; if (x.pledged !== undefined) h.pledged = +x.pledged || 0; if (x.notes) h.notes = String(x.notes); }
             applyImportMetadata(h, x); h.source = source; counts.u++;
-            if (h.type === 'mf') { if (x.folio) h.folio = String(x.folio).replace(/\s+/g, ''); if (x.msId) h.msId = x.msId; if (!h.schemeCode && x.schemeCode) h.schemeCode = String(x.schemeCode); var ln = +x.ltp || (+x.value > 0 && +x.qty > 0 ? +x.value / +x.qty : 0); if (ln > 0) h.lastNav = ln; }
+            if (h.type === 'mf') { if (x.folio) h.folio = String(x.folio).replace(/\s+/g, ''); if (x.msId) h.msId = x.msId; if (x.schemeCode && String(h.schemeCode || '') !== String(x.schemeCode)) { h.schemeCode = String(x.schemeCode); if (x.name) h.name = x.name; } var ln = +x.ltp || (+x.value > 0 && +x.qty > 0 ? +x.value / +x.qty : 0); if (ln > 0) h.lastNav = ln; }
           });
           d.unchanged.forEach(function (u) { u.h.source = source; applyImportMetadata(u.h, u.d); if (u.h.type === 'mf') { if (u.d.folio && !u.h.folio) u.h.folio = String(u.d.folio).replace(/\s+/g, ''); if (u.d.msId && !u.h.msId) u.h.msId = u.d.msId; } });
           d.added.forEach(function (x) { S.holdings.push(draftToHolding(x, mid, source)); counts.a++; });

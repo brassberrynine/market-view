@@ -1,9 +1,15 @@
 {
-  "version": "2.16.2",
+  "version": "2.16.3",
   "notes": [
-    "Import: a file can now carry an \"AMFI scheme code\" column (also read as Scheme code / AMFI code). Each fund is then priced by its exact plan and option (Regular / Direct, Growth / IDCW) instead of a name search, so the value matches your statement."
+    "Import (Sync): when the file has an AMFI scheme code, it now replaces the scheme the app had guessed earlier, so a fund priced on the wrong plan or option (Growth vs IDCW, Regular vs Direct) is corrected. The preview lists it as \"Scheme code\" under Updated."
   ],
   "history": [
+    {
+      "version": "2.16.3",
+      "notes": [
+        "Import (Sync): when the file has an AMFI scheme code, it now replaces the scheme the app had guessed earlier, so a fund priced on the wrong plan or option (Growth vs IDCW, Regular vs Direct) is corrected. The preview lists it as \"Scheme code\" under Updated."
+      ]
+    },
     {
       "version": "2.16.2",
       "notes": [

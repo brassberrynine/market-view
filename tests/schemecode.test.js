@@ -17,3 +17,9 @@ assert.strictEqual(best.drafts[1].memberName, 'Priya Dugar');
 var rd2 = C.readImportBytes(new Uint8Array(Buffer.from('Scheme Name,Scheme Code,Units\nSome Fund Growth,abc,10\n')), null);
 assert.ok(!C.bestSheet(rd2.sheets).drafts[0].schemeCode);
 console.log('schemecode.test.js: all passed');
+// 2.16.3: sync replaces a wrongly guessed scheme code
+var diff = C.snapshotDiff([{ id: 'h1', type: 'mf', schemeCode: '103174', folio: '1015453161', name: 'Aditya Birla Sun Life Large Cap Fund - Regular - IDCW', units: 7943.808, invested: 225120 }],
+  [{ type: 'mf', schemeCode: '103173', folio: '1015453161', name: 'Aditya Birla Sun Life Large Cap Fund - Regular - IDCW', qty: 7943.808, invested: 225120 }]);
+assert.strictEqual(diff.updated.length, 1, 'matched by name and updated');
+assert.ok(diff.updated[0].changes.some(function (c) { return c.f === 'Scheme code' && c.to === '103173'; }));
+console.log('schemecode sync: passed');

@@ -2010,6 +2010,8 @@
         if (!near(h.units, d.qty)) changes.push({ f: 'Units', from: h.units, to: d.qty });
         var inv = +d.invested || (d.avgPrice ? d.avgPrice * d.qty : 0);
         if (inv && !near(h.invested, inv)) changes.push({ f: 'Invested', from: h.invested, to: inv });
+        // 2.16.3: a scheme code in the file wins over an earlier name-search guess (wrong plan / option priced the fund wrong)
+        if (d.schemeCode && String(h.schemeCode || '') !== String(d.schemeCode)) changes.push({ f: 'Scheme code', from: h.schemeCode || '', to: d.schemeCode });
       } else {
         if (!near(h.qty, d.qty)) changes.push({ f: 'Qty', from: h.qty, to: d.qty });
         if (+d.avgPrice > 0 && !near(h.avgPrice, d.avgPrice)) changes.push({ f: 'Avg', from: h.avgPrice, to: d.avgPrice });
