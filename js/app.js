@@ -6,7 +6,7 @@
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
   var STATE_KEY = 'fp_state_v1', CACHE_KEY = 'fp_cache_v1';
-  var APP_VERSION = '2.16.4';
+  var APP_VERSION = '2.17.0';
   var APP_NAME = 'Dugar MarketView', APP_FAMILY = 'Dugar Family';
   var Bridge = window.AndroidBridge || null;
   // Web build: no native bridge, so HTTP goes through js/net.js (CORS relays, queue, cache)
@@ -81,6 +81,11 @@
     } catch (e) { text = ''; }
     if (ok && status >= 200 && status < 300) p.res(text); else p.rej(new Error('HTTP ' + status + (text && status ? '' : ' ' + text.slice(0, 120))));
   };
+  // 2.17.0: fund search reads the saved AMFI scheme list (js/mflist.js) first; mfapi.in only when nothing matches
+  function mfSearchText(q) {
+    var online = function (x) { return httpGet('https://api.mfapi.in/mf/search?q=' + encodeURIComponent(x)); };
+    return window.MFLIST ? window.MFLIST.searchText(q, online) : online(q);
+  }
   function httpGet(url, headers) {
     headers = Object.assign({ 'User-Agent': UA, 'Accept': 'application/json,text/plain,application/xml,*/*', 'Accept-Language': 'en-IN,en;q=0.9' }, headers || {});
     if (Bridge && Bridge.httpGet) {
@@ -2909,7 +2914,7 @@
           }
         };
         bindSearch(body, function (q) {
-          return httpGet('https://api.mfapi.in/mf/search?q=' + encodeURIComponent(q)).then(function (t) {
+          return mfSearchText(q).then(function (t) {
             return JSON.parse(t).slice(0, 40).map(function (x) { return { title: x.schemeName, sub: 'Code ' + x.schemeCode, data: x }; });
           });
         }, function (x) {
@@ -3368,6 +3373,16 @@
       function needsLookup(d) { return d.include && ((d.type === 'stock' && !C.debtKind(d) && (!d.symbol || /\s/.test(d.symbol))) || (d.type === 'mf' && !d.schemeCode)); }
       function updateCount() { var b = $('#p_save', body); if (b) b.textContent = 'Review changes (' + drafts.filter(function (d) { return d.include; }).length + ' rows) ›'; }
       function remap() { drafts = breezeCodes(C.tableToDrafts(res.table, res.headerIdx, res.mapping)).map(function (d) { d.include = true; return d; }); draw(); }
+      // MF name -> scheme code: same plan (Direct / Regular) and option (Growth / IDCW) as the name says
+      function mfNameResolve(d) {
+        var q = (d.name || '').replace(/\(.*?\)/g, ' ').replace(/[-–]/g, ' ').replace(/\s+/g, ' ').trim().split(' ').slice(0, 6).join(' ');
+        return mfSearchText(q).then(function (t) {
+          var r = JSON.parse(t);
+          var direct = /direct/i.test(d.name), growth = !/idcw|dividend|\bdiv\b/i.test(d.name);
+          var pick = r.filter(function (x) { return (/direct/i.test(x.schemeName) === direct) && (/growth/i.test(x.schemeName) === growth); })[0] || r[0];
+          if (pick) { d.schemeCode = String(pick.schemeCode); d.name = pick.schemeName; }
+        });
+      }
       function resolveAll() {
         var btn = $('#p_resolve', body); btn.disabled = true; btn.textContent = 'Searching…';
         var todo = drafts.filter(function (d) { return d.include && ((d.type === 'stock' && !C.debtKind(d) && (!d.symbol || /\s/.test(d.symbol) || C.isIsin(d.symbol))) || (d.type === 'mf' && !d.schemeCode)); });
@@ -3379,18 +3394,14 @@
             return nmP.then(function (nm) {
               if (!nm) return;
               if (!d.name) d.name = MFC.expandName(nm);
-              return httpGet('https://api.mfapi.in/mf/search?q=' + encodeURIComponent(MFC.searchQuery(nm))).then(function (t) { var pk = MFC.pickScheme(JSON.parse(t), nm); if (pk && pk.sure) { d.schemeCode = pk.schemeCode; d.name = pk.schemeName; rememberMfCode(d.msId, pk.schemeCode, pk.schemeName, 'auto'); } });
+              return mfSearchText(MFC.searchQuery(nm)).then(function (t) { var pk = MFC.pickScheme(JSON.parse(t), nm); if (pk && pk.sure) { d.schemeCode = pk.schemeCode; d.name = pk.schemeName; rememberMfCode(d.msId, pk.schemeCode, pk.schemeName, 'auto'); } });
             }).catch(function () { });
           }
-          if (d.type === 'mf') {
-            var q = (d.name || '').replace(/\(.*?\)/g, ' ').replace(/[-–]/g, ' ').replace(/\s+/g, ' ').trim().split(' ').slice(0, 6).join(' ');
-            return httpGet('https://api.mfapi.in/mf/search?q=' + encodeURIComponent(q)).then(function (t) {
-              var r = JSON.parse(t);
-              var direct = /direct/i.test(d.name), growth = !/idcw|dividend/i.test(d.name);
-              var pick = r.filter(function (x) { return (/direct/i.test(x.schemeName) === direct) && (/growth/i.test(x.schemeName) === growth); })[0] || r[0];
-              if (pick) { d.schemeCode = String(pick.schemeCode); d.name = pick.schemeName; }
-            });
+          if (d.type === 'mf' && d.isin && window.MFLIST) {
+            var dIsin = d;
+            return window.MFLIST.load().then(function () { var hi = window.MFLIST.byIsin(dIsin.isin); if (hi) { dIsin.schemeCode = String(hi.schemeCode); dIsin.name = hi.schemeName; return; } return mfNameResolve(dIsin); }, function () { return mfNameResolve(dIsin); });
           }
+          if (d.type === 'mf') return mfNameResolve(d);
           // 2.14.3: online check, step 1 (per row): search by ISIN, then by name (full, first 3, first 2 words); stop at
           // the first search that finds listed NSE / BSE shares. Prices are fetched in one batch afterwards (step 2).
           var nm0 = String(d.name || '').replace(/[()]/g, ' ').replace(/\s+/g, ' ').trim(), qs = [];
@@ -8710,7 +8721,7 @@
   function mfUnresolved() { var o = {}; if (!MFC) return o; S.holdings.forEach(function (h) { if (h.type === 'mf' && !h.schemeCode) { var k = MFC.fundKey(h); if (k && (h.msId || h.migratedFrom)) (o[k] = o[k] || []).push(h); } }); return o; }
   var mfCodeJob = null;
   function msTimed(p, ms) { return Promise.race([p, new Promise(function (res, rej) { setTimeout(function () { rej(new Error('Timeout')); }, ms || 40000); })]); }
-  function msSearch(q) { return q ? msTimed(httpGet('https://api.mfapi.in/mf/search?q=' + encodeURIComponent(q)), 40000).then(function (t) { var j = JSON.parse(t); return Array.isArray(j) ? j : []; }).catch(function () { return []; }) : Promise.resolve([]); }
+  function msSearch(q) { return q ? msTimed(mfSearchText(q), 40000).then(function (t) { var j = JSON.parse(t); return Array.isArray(j) ? j : []; }).catch(function () { return []; }) : Promise.resolve([]); }
   // fund name of a Morningstar code from Yahoo: search "<code>.BO", then "<code>", then the chart's longName
   function msYahooName(code) {
     function fromSearch(q) {
@@ -8775,7 +8786,7 @@
       var done = function (code, name) { rememberMfCode(key, code, name, 'user'); save(); closeTop(); toast('Saved: ' + label + ' = ' + name); render(true); refreshAll(); if (after) after(); };
       var sb = $('#ms_sug', body); if (sb) sb.onclick = function () { done(hint.suggest.code, hint.suggest.name); };
       bindSearch(body, function (q) {
-        return httpGet('https://api.mfapi.in/mf/search?q=' + encodeURIComponent(q)).then(function (t) { return JSON.parse(t).slice(0, 40).map(function (r) { return { title: r.schemeName, sub: 'AMFI ' + r.schemeCode, data: r }; }); });
+        return mfSearchText(q).then(function (t) { return JSON.parse(t).slice(0, 40).map(function (r) { return { title: r.schemeName, sub: 'AMFI ' + r.schemeCode, data: r }; }); });
       }, function (r) { done(String(r.schemeCode), r.schemeName); });
       var si = $('#f_search', body), sq = hint.name || (hs[0] && !MFC.isMsCode(hs[0].name) ? hs[0].name : '');
       if (si && sq) { si.value = MFC.searchQuery(sq); si.oninput(); }

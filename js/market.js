@@ -562,10 +562,10 @@
     });
   }
   function searchMf(q) {
-    return DP.get(`https://api.mfapi.in/mf/search?q=${encodeURIComponent(q)}`).then(t => {
+    return (window.MFLIST ? window.MFLIST.searchText(q, x => DP.get(`https://api.mfapi.in/mf/search?q=${encodeURIComponent(x)}`)) : DP.get(`https://api.mfapi.in/mf/search?q=${encodeURIComponent(q)}`)).then(t => {
       const j = JSON.parse(t);
       const items = (Array.isArray(j) ? j : []).slice(0, 30).map(r => ({ icon: '🧺', label: r.schemeName, sub: `Scheme code ${r.schemeCode}`, tag: 'Fund', act: () => openMf(r.schemeCode, r.schemeName) }));
-      return { items, note: items.length ? 'Fund list from mfapi.in (AMFI data). Tap one for today’s NAV.' : '' };
+      return { items, note: items.length ? 'Fund list saved in the app (AMFI' + (window.MFLIST && window.MFLIST.asOf() ? ', ' + window.MFLIST.asOf() : '') + '). Tap one for today’s NAV.' : '' };
     });
   }
   function searchNews(q) {

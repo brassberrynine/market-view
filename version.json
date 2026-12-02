@@ -1,9 +1,15 @@
 {
-  "version": "2.16.4",
+  "version": "2.17.0",
   "notes": [
-    "Fix: the keyboard's suggestion bar no longer covers the Apply / Save buttons at the bottom of a sheet (e.g. Sync preview after typing the Source). The keyboard closes when the next sheet opens, and sheets sit above the keyboard while it is open."
+    "Every mutual fund scheme (about 8,900 AMFI schemes with code and ISIN) is now saved inside the app, so fund search is instant and works offline. Imports match a fund's ISIN to its exact scheme first. The list is refreshed with each app update (tools/build_mf_schemes.py); new funds not yet in it are still found online."
   ],
   "history": [
+    {
+      "version": "2.17.0",
+      "notes": [
+        "Every mutual fund scheme (about 8,900 AMFI schemes with code and ISIN) is now saved inside the app, so fund search is instant and works offline. Imports match a fund's ISIN to its exact scheme first. The list is refreshed with each app update (tools/build_mf_schemes.py); new funds not yet in it are still found online."
+      ]
+    },
     {
       "version": "2.16.4",
       "notes": [
