@@ -6,7 +6,7 @@
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
   var STATE_KEY = 'fp_state_v1', CACHE_KEY = 'fp_cache_v1';
-  var APP_VERSION = '2.17.2';
+  var APP_VERSION = '2.18.0';
   var APP_NAME = 'Dugar MarketView', APP_FAMILY = 'Dugar Family';
   var Bridge = window.AndroidBridge || null;
   // Web build: no native bridge, so HTTP goes through js/net.js (CORS relays, queue, cache)
@@ -32,6 +32,7 @@
     }
     var preDebt = !!raw && !(S.settings && S.settings.debt2146);
     S = C.migrate(S);
+    if (S.settings && S.settings.hideAmtOpen) S.settings.hideAmt = true; // 2.18.0: privacy mode on every launch
     // 2.14.6: untouched copy of the data before SGBs / bonds were moved out of stocks / Other > Gold
     if (preDebt && S.settings.debt2146 && S.settings.debt2146.ids.length) { try { if (!localStorage.getItem(STATE_KEY + '_pre2146')) localStorage.setItem(STATE_KEY + '_pre2146', raw); localStorage.setItem(STATE_KEY, JSON.stringify(S)); } catch (e) { } }
     C.setMfMap(S.mfCodeMap || {});
@@ -40,7 +41,7 @@
     // 2.13.10: exit confirmation is shown on every exit attempt.
     S.settings.backAsk = 0;
     S.settings.backMode = 'none';
-    C.setCustomBrokers(S.customBrokers || []);
+    C.setCustomBrokers(S.customBrokers || []); C.setExtraHolidays(S.settings && S.settings.extraHolidays);
     if (window.ThemeOpts) ThemeOpts.sanitize(S.settings); // 2.13.0: unknown font / pattern / style values fall back to the theme
     S.names = S.names || {}; C.setNameMap(S.names);
     if (S.settings.breadthView === 'color') S.settings.breadthView = 'table';
@@ -249,9 +250,8 @@
   }
   // the newest NAV day that can exist: the last weekday before today (IST); AMCs publish a day's NAV that night
   function navExpectedKey() {
-    var d = new Date(Date.now() + 5.5 * 3600000); d.setUTCHours(0, 0, 0, 0);
-    do { d = new Date(d.getTime() - 86400000); } while (d.getUTCDay() === 0 || d.getUTCDay() === 6);
-    return d.toISOString().slice(0, 10);
+    // 2.18.0: skips NSE / BSE holidays as well as weekends (no NAV is published for a closed day)
+    return C.prevWeekdayKey(new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10));
   }
   function fetchAmfi(codes) {
     return httpGet('https://www.amfiindia.com/spages/NAVAll.txt').then(function (t) {
@@ -656,7 +656,11 @@
     ['sakura', 'Sakura Pop', false, '#fff0f6', ['#fff0f6', '#ff6fa5', '#b794f6']],
     ['cyber', 'Cyber Edge', true, '#0a0a12', ['#0a0a12', '#fcee0a', '#00f0ff']],
     ['nordic', 'Nordic Frost', false, '#e5e9f0', ['#eceff4', '#5e81ac', '#88c0d0']],
-    ['solar', 'Solar Flare', false, '#fff3d6', ['#fff3d6', '#ff6b00', '#ffb300']]
+    ['solar', 'Solar Flare', false, '#fff3d6', ['#fff3d6', '#ff6b00', '#ffb300']],
+    // 2.18.0: three more kits (css/kits-2-18.css): warm Indian ivory with Hindi-friendly type, a dark flat "night reading" slate, and an AAA high-contrast theme
+    ['saffron', 'Saffron Ivory', false, '#8c2f12', ['#fff8ec', '#b4520a', '#e8870e']],
+    ['slate', 'Monsoon Slate', true, '#0b121a', ['#0f1720', '#2dd4bf', '#f59e0b']],
+    ['access', 'High Contrast', false, '#000000', ['#ffffff', '#0033cc', '#ffd400']]
   ];
   var FX3D = ['neon3d', 'dialglow', 'lav3d'];
   function themeInfo(id) { return THEMES.filter(function (t) { return t[0] === id; })[0] || THEMES[0]; }
@@ -788,8 +792,23 @@
     var splash = $('#splash');
     if (!splash || splash.classList.contains('out')) updateThemeColor();
     applyAppearance();
+    applyPrivacy();
     writeUiHint();
     setTimeout(measureBottomNav, 60); // icon tiles make the bottom bar taller in some themes
+  }
+  // 2.18.0: privacy mode. An eye in the top bar blurs every amount (css/kits-2-18.css, body.amt-hide); press and hold an
+  // amount to peek. settings.hideAmt = on now, settings.hideAmtOpen = start hidden every time the app opens.
+  function applyPrivacy() {
+    if (!S || !document.body) return;
+    var on = !!S.settings.hideAmt, eye = $('#btnEye');
+    document.body.classList.toggle('amt-hide', on);
+    if (!eye) {
+      eye = document.createElement('button'); eye.type = 'button'; eye.id = 'btnEye'; eye.className = 'icon-btn';
+      eye.onclick = function () { S.settings.hideAmt = !S.settings.hideAmt; save(); applyPrivacy(); toast(S.settings.hideAmt ? 'Amounts hidden' : 'Amounts shown'); };
+      var right = $('.tb-right'); if (right) right.insertBefore(eye, right.firstChild);
+    }
+    eye.textContent = on ? '🙈' : '👁';
+    eye.setAttribute('aria-pressed', String(on)); eye.setAttribute('aria-label', on ? 'Show amounts' : 'Hide amounts'); eye.title = on ? 'Show amounts' : 'Hide amounts';
   }
   // 2.13.0: Settings > Theme extras (font, background pattern, card style, corners, side-menu tone, desktop sidebar).
   // Pure attribute / CSS-variable changes on <html>: no re-render, so switching is instant.
@@ -3588,8 +3607,21 @@
       var x = '<button type="button" class="menu-row card soft" id="bhTheme"><span class="mr-ic">🎨</span><span class="grow"><b>Theme</b><small>Colours, layout, navigation, fonts, patterns and card style are in Settings › Theme</small></span><span class="muted">›</span></button>';
       x += '<div class="field"><label>Back button</label><div class="card soft yn-note">🚪 Back closes popups and returns to the previous screen. On the Home dashboard or through <b>Menu › Exit app</b>, the app closes directly with no confirmation.</div></div>';
       x += '<div class="row between toggle-row"><div><b>Show side panel</b><div class="hint">5 shortcuts on the right edge (Menu › Side panel to fill the slots)</div></div><label class="switch"><input type="checkbox" id="spOn2"' + (S.settings.sidePanel ? ' checked' : '') + '><span></span></label></div>';
-      x += '<div class="row between toggle-row"><div><b>Auto-refresh prices</b><div class="hint">' + (WEB ? 'Every 5 min' : 'Every 60 s') + ' during NSE hours (9:15–15:30 IST, Mon–Fri)</div></div><label class="switch"><input type="checkbox" id="autoRf"' + (S.settings.autoRefresh ? ' checked' : '') + '><span></span></label></div>';
+      x += '<div class="row between toggle-row"><div><b>Auto-refresh prices</b><div class="hint">' + (WEB ? 'Every 5 min' : 'Every 60 s') + ' during NSE hours (9:15–15:30 IST, Mon–Fri, not on exchange holidays)</div></div><label class="switch"><input type="checkbox" id="autoRf"' + (S.settings.autoRefresh ? ' checked' : '') + '><span></span></label></div>';
+      x += '<div class="row between toggle-row"><div><b>Hide amounts (privacy)</b><div class="hint">Blurs every ₹ amount; the 👁 button in the top bar does the same. Press and hold an amount to peek.</div></div><label class="switch"><input type="checkbox" id="hideAmt"' + (S.settings.hideAmt ? ' checked' : '') + '><span></span></label></div>';
+      x += '<div class="row between toggle-row"><div><b>Start with amounts hidden</b><div class="hint">Every time the app opens (good when others can see your screen)</div></div><label class="switch"><input type="checkbox" id="hideAmtOpen"' + (S.settings.hideAmtOpen ? ' checked' : '') + '><span></span></label></div>';
+      // 2.18.0: exchange holidays (built-in 2026 list + your own dates)
+      var todayKey = new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10), H = window.Holidays;
+      x += '<div class="field"><label>Market holidays</label><div class="card soft"><div class="hint">' + (C.isHoliday(todayKey) ? '<b>Today is an exchange holiday</b>: prices are not refreshed.<br>' : '') + 'Next closures: ' + (H.upcoming(todayKey, 3).map(function (h) { return esc(h[0].split('-').reverse().join('-') + ' ' + h[1]); }).join(' · ') || 'none listed') + '.' + (H.covered(todayKey) ? '' : ' <b>No built-in list for this year yet</b>: add the dates below once NSE publishes its calendar.') + '</div>';
+      x += '<textarea id="hdExtra" rows="3" class="input" placeholder="Extra closed days, one per line: 2027-01-26" spellcheck="false" autocapitalize="off">' + esc((S.settings.extraHolidays || []).join('\n')) + '</textarea><button type="button" class="btn sm ghost mt" id="hdSave">Save holidays</button></div></div>';
       body.innerHTML = x;
+      $('#hideAmt', body).onchange = function () { S.settings.hideAmt = this.checked; save(); applyPrivacy(); };
+      $('#hideAmtOpen', body).onchange = function () { S.settings.hideAmtOpen = this.checked; save(); };
+      $('#hdSave', body).onclick = function () {
+        var raw = $('#hdExtra', body).value.split(/[\s,;]+/).filter(Boolean), ok = C.setExtraHolidays(raw);
+        S.settings.extraHolidays = ok; save(); render(true);
+        toast(ok.length === raw.length ? (ok.length ? ok.length + ' holiday' + (ok.length === 1 ? '' : 's') + ' saved' : 'No extra holidays') : 'Saved ' + ok.length + ' · ignored ' + (raw.length - ok.length) + ' (use YYYY-MM-DD)');
+      };
       $('#bhTheme', body).onclick = function () { while (sheetStack.length) closeTop(); setTab('themes'); };
       $('#autoRf', body).onchange = function () { S.settings.autoRefresh = this.checked; save(); };
       $('#spOn2', body).onchange = function () { S.settings.sidePanel = this.checked; save(); renderSidePanel(); };
@@ -3870,7 +3902,7 @@
           var st = JSON.parse(JSON.stringify(obj.state || obj)), docs = Array.isArray(obj.docs) ? obj.docs : null;
           var old = (st.version || 1) < C.STATE_VERSION;
           confirmBox('Replace current data with this backup (' + st.members.length + ' folders, ' + st.holdings.length + ' holdings' + (docs ? ', ' + docs.length + ' documents' : '') + (old ? ', older format: will be upgraded' : '') + ')?', function () {
-            S = C.migrate(st); mfReclassify(null, true); C.setCustomBrokers(S.customBrokers || []); memberFilter = ''; personFilter = ''; clsFilter = ''; unlockedUntil = 0; save(); applyTheme(); applyLayout();
+            S = C.migrate(st); mfReclassify(null, true); C.setCustomBrokers(S.customBrokers || []); C.setExtraHolidays(S.settings && S.settings.extraHolidays); memberFilter = ''; personFilter = ''; clsFilter = ''; unlockedUntil = 0; save(); applyTheme(); applyLayout();
             if (obj.secure && window.Secure) { try { if (!Secure.vault.exists()) { Secure.vault.importRecord(obj.secure); toast('API-key vault restored (locked with its own passphrase)'); } else setTimeout(function () { confirmBox('This backup also has an API-key vault. Replace the keys on this device with it?', function () { Secure.vault.importRecord(obj.secure); toast('API-key vault restored'); render(true); }); }, 600); } catch (e3) { } }
             var p = docs && window.Vault ? Vault.importDocs(docs, true).then(function (n) { return n; }) : Promise.resolve(-1);
             p.then(function (n) { while (sheetStack.length) closeTop(); toast('Backup restored' + (n >= 0 ? ' · ' + n + ' documents' : '')); render(); renderDrawerScope(); refreshAll({ force: true }); })
@@ -5949,7 +5981,7 @@
   }
 
   // ---------------- brokers & banks ----------------
-  function applyCustomBrokers() { C.setCustomBrokers(S.customBrokers || []); }
+  function applyCustomBrokers() { C.setCustomBrokers(S.customBrokers || []); C.setExtraHolidays(S.settings && S.settings.extraHolidays); }
   var BK_KINDS = [['demat', 'Demat / broker'], ['mf', 'Mutual funds'], ['fd', 'Bank / FDs'], ['other', 'Other']];
   function openBrokers() {
     openSheet('Brokers, banks & accounts', function (body) {
@@ -7096,7 +7128,8 @@
   var THEME_KITS = [['auto', 'Default', 'Classic look, light or dark with your phone'], ['mint', 'Mint', 'Light fintech: mint-to-teal cards, charcoal top bar'], ['navy', 'Midnight', 'Navy side menu, green cards, orange chips'], ['atom', 'Atom', 'Charcoal top, white rounded cards, mint-to-teal buttons'], ['gadget', 'Gadget', 'Navy panels, green buttons, orange & purple icon chips'], ['aurora', 'Aurora Glass', 'Deep blue glass, cyan-violet accents and rounded controls'], ['carbon', 'Carbon Lime', 'Dark minimal shell with lime highlights and geometric type'], ['blossom', 'Blossom', 'Soft pink paper cards, coral actions and Poppins type'], ['cobalt', 'Cobalt Paper', 'Clean blue editorial cards, cyan accents and Montserrat type'], ['harbor', 'Harbor', 'Green and blue, rounded cards and Poppins type (restored)'],
     ['ledger', 'Ledger Paper', 'Cream paper, serif type, ink rules: an old-school ledger'], ['terminal', 'Terminal', 'Green phosphor on black, monospace, blinking cursor'],
     ['royal', 'Royal Gold', 'Deep navy, gold hairlines, elegant serif headings'], ['sakura', 'Sakura Pop', 'Pastel pink, round and bouncy, friendly type'], ['cyber', 'Cyber Edge', 'Neon yellow and cyan, cut corners, condensed caps'],
-    ['nordic', 'Nordic Frost', 'Calm frosty blues, quiet shadows, easy on the eyes'], ['solar', 'Solar Flare', 'Bold orange, thick outlines, hard shadows that press in']];
+    ['nordic', 'Nordic Frost', 'Calm frosty blues, quiet shadows, easy on the eyes'], ['solar', 'Solar Flare', 'Bold orange, thick outlines, hard shadows that press in'],
+    ['saffron', 'Saffron Ivory', 'Warm ivory, saffron + maroon, Hindi-friendly Mukta type'], ['slate', 'Monsoon Slate', 'Flat dark blue-grey, teal + amber, easy night reading'], ['access', 'High Contrast', 'Black / white / yellow, big type, thick outlines, no animation']];
   function themesPickerHtml() {
     var cur = S.settings.theme || 'auto';
     return '<div class="thp-grid">' + THEME_KITS.map(function (k) {
@@ -7611,7 +7644,7 @@
   function applyRemote(obj, env) {
     try { localStorage.setItem(STATE_KEY + '_pre_sync', JSON.stringify(S)); } catch (e) { }
     var st = obj && obj.state; if (!st || !st.members) throw new Error('The Drive copy has no portfolio data');
-    S = C.migrate(JSON.parse(JSON.stringify(st))); if (window.FdGroup) FdGroup.migrateFds(S); C.setCustomBrokers(S.customBrokers || []); S.names = S.names || {}; C.setNameMap(S.names);
+    S = C.migrate(JSON.parse(JSON.stringify(st))); if (window.FdGroup) FdGroup.migrateFds(S); C.setCustomBrokers(S.customBrokers || []); C.setExtraHolidays(S.settings && S.settings.extraHolidays); S.names = S.names || {}; C.setNameMap(S.names);
     mfReclassify(null, true); setTimeout(function () { ensureMfCodes(); }, 1500);
     memberFilter = ''; personFilter = ''; clsFilter = '';
     try { localStorage.setItem(STATE_KEY, JSON.stringify(S)); } catch (e) { toast('Could not save: device storage is full'); }

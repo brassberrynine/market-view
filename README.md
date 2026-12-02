@@ -1,8 +1,14 @@
-# Dugar MarketView (web app) v2.16.0
+# Dugar MarketView (web app) v2.18.0
 
 **Dugar MarketView** · Dugar Family
 
 Family portfolio tracker (stocks, MFs, FDs, PPF/EPF/NPS…). Static PWA: all data stays in the browser on the device; optional account (2.9.0) keeps an encrypted copy in the user's own Google Drive (no server).
+
+## New in 2.18.0
+- **Privacy mode** (`applyPrivacy` in `js/app.js`, `body.amt-hide` in `css/kits-2-18.css`): the 👁 button in the top bar blurs every amount (`.kpi`, `.hero .big`, `td.num`, `.li-right`, ...; tag any new amount with `data-amt`). Press and hold an amount to peek. `settings.hideAmt` / `settings.hideAmtOpen` (start hidden on every launch). Not encryption: it only hides the screen from onlookers.
+- **Three new theme kits** (`css/kits-2-18.css`): *Saffron Ivory* (warm ivory, saffron + maroon, Mukta), *Monsoon Slate* (flat dark blue-grey, teal + amber, DM Sans), *High Contrast* (black / white / yellow, 18 px type, 2 px outlines, 46 px tap targets, animations off). Registered in `THEMES` and `THEME_KITS`.
+- **Contrast fixes + test** (`tests/themecontrast.test.js`): muted text in Nordic Frost, Sakura Pop, Soft indigo, Atom, Cobalt Paper, Sand and the Solar Flare accent were below WCAG AA; fixed. The test fails if any theme drops below 4.5:1 muted text / 7:1 text / 3:1 accent.
+- **Exchange holidays** (`js/holidays.js`, `window.Holidays`, pure + Node test `tests/holidays.test.js`). `Core.isMarketOpen`, `Core.lastSessionKey` and `Core.prevWeekdayKey` now skip NSE / BSE weekday holidays, so Christmas, Diwali etc. show "Market closed / Last session" and are not polled. The built-in list is the official 2026 circular (NSE/FAOP/71777) plus 15 Jan 2026; **2027 is not published yet**, so add dates in Settings > Behaviour > Market holidays (`settings.extraHolidays`, validated `YYYY-MM-DD`) or extend `HOLIDAYS` when the circular is out. Muhurat / special Saturday sessions are not modelled.
 
 ## New in 2.16.0
 - **Commodities in the live ticker** (`js/commodities.js`, `window.Commodities`, pure parsers with Node tests; loaded before `app.js` and precached in `sw.js`). Synthetic ticker symbols handled by `js/market.js` (never sent to Yahoo): `IN:GOLD`, `IN:SILVER`, `NCDEX:PEPPER:1..3` (contract slots, nearest first), `NCDEX:PEPPER:SPOT`. Last data kept in `localStorage` `fp_cx_v1` (new key, replaceable cache).

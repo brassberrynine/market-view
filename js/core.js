@@ -4,6 +4,10 @@
 
   var DAY = 86400000;
   // 2.10.0: mutual fund codes (Morningstar 0P... ids) helper, loaded before core in the browser
+  // 2.18.0: NSE / BSE weekday holidays (js/holidays.js), loaded before core in the browser
+  function HOL() { if (root && root.Holidays) return root.Holidays; try { return typeof require === 'function' ? require('./holidays.js') : null; } catch (e) { return null; } }
+  function isHoliday(key) { var h = HOL(); return !!(h && h.isHoliday(key)); }
+  function setExtraHolidays(list) { var h = HOL(); return h ? h.setExtra(list) : []; }
   function MFC() { if (root && root.MfCodes) return root.MfCodes; try { return typeof require === 'function' ? require('./mfcodes.js') : null; } catch (e) { return null; } }
   function fixMf(list) { var m = MFC(); if (m) m.fixDrafts(list, MF_MAP); return list; }
   var MF_MAP = {};
@@ -99,6 +103,7 @@
   function isMarketOpen(now) {
     var i = istNow(now);
     if (i.day === 0 || i.day === 6) return false;
+    if (isHoliday(i.date.toISOString().slice(0, 10))) return false;
     return i.minutes >= 9 * 60 + 15 && i.minutes <= 15 * 60 + 30;
   }
 
@@ -187,11 +192,12 @@
   var DAY_PCT_MAX = 25, MF_DAY_PCT_MAX = 15;
   function realNum(v) { return typeof v === 'number' && isFinite(v) ? v : NaN; }
   function istDayKey(ms) { return new Date(ms + 5.5 * 3600000).toISOString().slice(0, 10); }
-  function prevWeekdayKey(key) { var d = new Date(key + 'T00:00:00Z'); do { d = new Date(+d - DAY); } while (d.getUTCDay() === 0 || d.getUTCDay() === 6); return d.toISOString().slice(0, 10); }
+  // 2.18.0: previous TRADING day (skips weekends and NSE / BSE holidays)
+  function prevWeekdayKey(key) { var d = new Date(key + 'T00:00:00Z'); do { d = new Date(+d - DAY); } while (d.getUTCDay() === 0 || d.getUTCDay() === 6 || isHoliday(d.toISOString().slice(0, 10))); return d.toISOString().slice(0, 10); }
   // the IST date of the latest NSE session that has started (today after 9:15 on a weekday, else the previous weekday)
   function lastSessionKey(now) {
     var ms = now ? +now : Date.now(), d = new Date(ms + 5.5 * 3600000), key = d.toISOString().slice(0, 10), dow = d.getUTCDay();
-    if (dow >= 1 && dow <= 5 && d.getUTCHours() * 60 + d.getUTCMinutes() >= 555) return key;
+    if (dow >= 1 && dow <= 5 && !isHoliday(key) && d.getUTCHours() * 60 + d.getUTCMinutes() >= 555) return key;
     return prevWeekdayKey(key);
   }
   function quoteIsCurrent(q, now) {
@@ -2219,7 +2225,7 @@
     num: num, fmtINR: fmtINR, fmtShort: fmtShort, fmtNum: fmtNum, fmtPct: fmtPct,
     parseDate: parseDate, isoDate: isoDate, addMonths: addMonths, fmtDate: fmtDate, isMarketOpen: isMarketOpen, istNow: istNow,
     yahooSymbol: yahooSymbol, fdValue: fdValue, fdSolveRate: fdSolveRate, fdMaturityDate: fdMaturityDate, fdAmountAt: fdAmountAt,
-    stockMetrics: stockMetrics, mfMetrics: mfMetrics, dayMove: dayMove, quoteIsCurrent: quoteIsCurrent, navIsCurrent: navIsCurrent, lastSessionKey: lastSessionKey, navDayKey: navDayKey, otherMetrics: otherMetrics, holdingRow: holdingRow, summarize: summarize, fdInactive: fdInactive, fdRedeemed: fdRedeemed, DAY_PCT_MAX: DAY_PCT_MAX, MF_DAY_PCT_MAX: MF_DAY_PCT_MAX,
+    stockMetrics: stockMetrics, mfMetrics: mfMetrics, dayMove: dayMove, quoteIsCurrent: quoteIsCurrent, navIsCurrent: navIsCurrent, prevWeekdayKey: prevWeekdayKey, isHoliday: isHoliday, setExtraHolidays: setExtraHolidays, lastSessionKey: lastSessionKey, navDayKey: navDayKey, otherMetrics: otherMetrics, holdingRow: holdingRow, summarize: summarize, fdInactive: fdInactive, fdRedeemed: fdRedeemed, DAY_PCT_MAX: DAY_PCT_MAX, MF_DAY_PCT_MAX: MF_DAY_PCT_MAX,
     sortRows: sortRows, filterRows: filterRows, CLASS_LABEL: CLASS_LABEL, assetClass: assetClass,
     parseYahooChart: parseYahooChart, parseYahooSearch: parseYahooSearch, parseMfLatest: parseMfLatest, parseMfNavOnOrBefore: parseMfNavOnOrBefore, mfSipDates: mfSipDates, applyMfSipSchedule: applyMfSipSchedule, parseAmfiNav: parseAmfiNav,
     parseRss: parseRss, newsUrl: newsUrl, parseYahooSpark: parseYahooSpark, parseNewsJson: parseNewsJson, groupNewsUrl: groupNewsUrl, matchNewsSymbol: matchNewsSymbol, newsShortName: newsShortName, newsQuery: newsQuery, decodeEntities: decodeEntities,
