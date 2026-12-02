@@ -6,7 +6,7 @@
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
   var STATE_KEY = 'fp_state_v1', CACHE_KEY = 'fp_cache_v1';
-  var APP_VERSION = '2.16.0';
+  var APP_VERSION = '2.16.1';
   var APP_NAME = 'Dugar MarketView', APP_FAMILY = 'Dugar Family';
   var Bridge = window.AndroidBridge || null;
   // Web build: no native bridge, so HTTP goes through js/net.js (CORS relays, queue, cache)
@@ -3230,6 +3230,8 @@
   function openPreview(res) {
     var drafts = res.drafts.map(function (d) { d.include = true; return d; });
     var defaultMember = res.memberId || defaultFolderId();
+    // 2.16.1: a file with a holder-name (member) column goes to each holder's own folder by default
+    var fileSel = res.drafts.some(function (d) { return d.memberName; });
     var srcLabel0 = res.detected || '';
     var mode = res.pasted ? 'add' : 'sync';
     // 2.14.2: account details read from the statement (holder, BO ID, DP, address, phone…): Create / Fill ticks at the top
@@ -3255,7 +3257,7 @@
         }
         var anyMemberCol = drafts.some(function (d) { return d.memberName; });
         var known = C.brokerLabels().concat(S.holdings.map(function (h) { return h.source; })).filter(function (v, i, a) { return v && a.indexOf(v) === i; });
-        x += '<div class="card soft import-target"><div class="grid2">' + fld('Main name › sub-folder', '<select id="p_member">' + (acct && acct.mid === '__new' ? '<option value="__stmt"' + (defaultMember === '__stmt' ? ' selected' : '') + '>＋ New: ' + esc(acctNewLabel(acct, srcLabel0)) + ' (from statement)</option>' : '') + memberOptions(defaultMember) + (anyMemberCol ? '<option value="__file">Use "member" column from file (exact holder names; old names find their sub-folder)</option>' : '') + '<option value="__new">+ New sub-folder / main name…</option></select>');
+        x += '<div class="card soft import-target"><div class="grid2">' + fld('Main name › sub-folder', '<select id="p_member">' + (acct && acct.mid === '__new' ? '<option value="__stmt"' + (defaultMember === '__stmt' ? ' selected' : '') + '>＋ New: ' + esc(acctNewLabel(acct, srcLabel0)) + ' (from statement)</option>' : '') + memberOptions(defaultMember) + (anyMemberCol ? '<option value="__file"' + (fileSel ? ' selected' : '') + '>Use "member" column from file (exact holder names; old names find their sub-folder)</option>' : '') + '<option value="__new">+ New sub-folder / main name…</option></select>');
         x += fld('Source (broker / account)' + (res.detected ? ' <span class="badge pos">detected</span>' : ''), inp('p_source', srcLabel0, 'text', 'list="srcList" placeholder="e.g. Angel One, Zerodha, CAMS"') + '<datalist id="srcList">' + known.map(function (k) { return '<option value="' + esc(k) + '">'; }).join('') + '</datalist>') + '</div>';
         x += fld('How to import', '<div class="seg" id="p_mode"><button type="button" data-v="sync" class="' + (mode === 'sync' ? 'on' : '') + '">Sync (replace this source)</button><button type="button" data-v="add" class="' + (mode === 'add' ? 'on' : '') + '">Add only</button></div>');
         x += '<p class="hint" style="margin:0">' + (mode === 'sync' ? 'Sync makes this folder match the file for this source: sold holdings are removed, quantities / avg prices updated, new ones added. Holdings from other brokers are not touched. You will see a preview first.' : 'Add only: rows are added; nothing is removed or updated.') + '</p></div>';
@@ -3314,7 +3316,8 @@
         $('#p_source', body).oninput = function () { srcLabel0 = this.value; };
         $('#p_source', body).onchange = function () { srcLabel0 = this.value.trim(); if (acct) { acctRead(acct, body); draw(); } };
         $('#p_member', body).onchange = function () {
-          if (this.value === '__new') { this.value = defaultMember; memberForm(null, function (m) { defaultMember = m.id; if (acct) { acctRead(acct, body); acct.mid = m.id; acct.pid = m.personId; } draw(); }); }
+          fileSel = this.value === '__file';
+          if (this.value === '__new') { fileSel = false; this.value = defaultMember; memberForm(null, function (m) { defaultMember = m.id; if (acct) { acctRead(acct, body); acct.mid = m.id; acct.pid = m.personId; } draw(); }); }
           else if (this.value !== '__file') {
             defaultMember = this.value;
             if (acct) { acctRead(acct, body); if (this.value === '__stmt') { acct.mid = '__new'; acct.pid = acct.newPid; } else { acct.mid = this.value; acct.pid = (member(this.value) || {}).personId; } draw(); }
