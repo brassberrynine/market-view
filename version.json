@@ -1,9 +1,15 @@
 {
-  "version": "2.16.3",
+  "version": "2.16.4",
   "notes": [
-    "Import (Sync): when the file has an AMFI scheme code, it now replaces the scheme the app had guessed earlier, so a fund priced on the wrong plan or option (Growth vs IDCW, Regular vs Direct) is corrected. The preview lists it as \"Scheme code\" under Updated."
+    "Fix: the keyboard's suggestion bar no longer covers the Apply / Save buttons at the bottom of a sheet (e.g. Sync preview after typing the Source). The keyboard closes when the next sheet opens, and sheets sit above the keyboard while it is open."
   ],
   "history": [
+    {
+      "version": "2.16.4",
+      "notes": [
+        "Fix: the keyboard's suggestion bar no longer covers the Apply / Save buttons at the bottom of a sheet (e.g. Sync preview after typing the Source). The keyboard closes when the next sheet opens, and sheets sit above the keyboard while it is open."
+      ]
+    },
     {
       "version": "2.16.3",
       "notes": [

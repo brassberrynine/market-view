@@ -6,7 +6,7 @@
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
   var STATE_KEY = 'fp_state_v1', CACHE_KEY = 'fp_cache_v1';
-  var APP_VERSION = '2.16.3';
+  var APP_VERSION = '2.16.4';
   var APP_NAME = 'Dugar MarketView', APP_FAMILY = 'Dugar Family';
   var Bridge = window.AndroidBridge || null;
   // Web build: no native bridge, so HTTP goes through js/net.js (CORS relays, queue, cache)
@@ -2169,6 +2169,8 @@
   // opts.size: 'form' (narrow dialog) | 'wide' (detail panel, default)
   function openSheet(title, buildFn, actionsHtml, opts) {
     opts = opts || {};
+    // 2.16.4: close the keyboard / autofill bar left open by the previous sheet's text box (it covered the Apply button)
+    try { var ae = document.activeElement; if (ae && ae !== document.body && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) ae.blur(); } catch (e) { }
     var wrap = document.createElement('div'); wrap.className = 'sheet-wrap sz-' + (opts.size || 'wide');
     wrap.innerHTML = '<div class="sheet" role="dialog" aria-modal="true" aria-label="' + esc(title) + '"><div class="sheet-grab"></div><div class="sheet-head"><div class="t">' + esc(title) + '</div>' + (actionsHtml || '') + '<button class="back-btn" type="button" aria-label="Close">✕</button></div><div class="sheet-body"></div></div>';
     $('#sheets').appendChild(wrap);
@@ -2188,6 +2190,12 @@
     buildFn(entry.body, entry);
     return entry;
   }
+  // 2.16.4: keep sheet buttons above the on-screen keyboard and its suggestion bar
+  (function () {
+    var vv = window.visualViewport; if (!vv) return;
+    function upd() { var kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)); document.documentElement.style.setProperty('--kb', (kb > 40 ? kb : 0) + 'px'); }
+    vv.addEventListener('resize', upd); vv.addEventListener('scroll', upd); upd();
+  })();
   function closeEntry(entry) {
     var i = sheetStack.indexOf(entry); if (i < 0) return;
     sheetStack.splice(i, 1); entry.close(); syncBodyLock(); if (entry.onClose) entry.onClose();
