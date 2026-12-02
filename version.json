@@ -1,10 +1,23 @@
 {
-  "version": "2.15.0",
+  "version": "2.16.0",
   "notes": [
-    "ISIN and BSE codes: every stock now gets its ISIN and BSE scrip code filled in by itself. A code you already have is kept; a missing or wrong-format one is looked up on BSE online (one search gives both) after a price refresh, at most every 6 hours, so newly imported shares get theirs too.",
-    "Settings › ISIN & BSE codes shows how many stocks still miss a code; tap it to fill them now. Delisted or suspended shares that BSE no longer lists are counted as not found. The codes show on each stock's screen (ISIN … · BSE …) and in the Excel / CSV export."
+    "Live ticker: gold and silver in rupees — gold 999 per 10 g and silver 999 per kg from the IBJA rate, with the change from the previous day. If IBJA cannot be reached, the international price × USD/INR is shown instead, marked ≈ (approx). The USD gold and silver stay as they were.",
+    "Live ticker: NCDEX black pepper — the near-month futures price with its % change (for example \"Pepper Dec fut ₹770.90 +0.30%\") and the Kochi spot price. It moves to the next month by itself after expiry. NCDEX trades Mon–Fri 10:00–17:00 IST; outside those hours the last price is shown with its time.",
+    "Live market screen: a new \"Commodities · India\" section with gold ₹, silver ₹, every active pepper futures month and pepper spot. Tap one for open, high, low, previous price, best buy / sell, open interest and source.",
+    "The ticker now moves by itself from right to left like an exchange ticker and repeats without a gap. Touch, hover or drag to stop it and swipe it by hand; it carries on when you let go. Price updates do not make it jump. It stays still if your phone is set to reduce motion.",
+    "Settings › Live ticker (also on the Live market screen): moving ticker on / off, speed Slow / Normal / Fast, and show / hide gold ₹, silver ₹, pepper futures and pepper spot (all on to start)."
   ],
   "history": [
+    {
+      "version": "2.16.0",
+      "notes": [
+        "Live ticker: gold and silver in rupees — gold 999 per 10 g and silver 999 per kg from the IBJA rate, with the change from the previous day. If IBJA cannot be reached, the international price × USD/INR is shown instead, marked ≈ (approx). The USD gold and silver stay as they were.",
+        "Live ticker: NCDEX black pepper — the near-month futures price with its % change (for example \"Pepper Dec fut ₹770.90 +0.30%\") and the Kochi spot price. It moves to the next month by itself after expiry. NCDEX trades Mon–Fri 10:00–17:00 IST; outside those hours the last price is shown with its time.",
+        "Live market screen: a new \"Commodities · India\" section with gold ₹, silver ₹, every active pepper futures month and pepper spot. Tap one for open, high, low, previous price, best buy / sell, open interest and source.",
+        "The ticker now moves by itself from right to left like an exchange ticker and repeats without a gap. Touch, hover or drag to stop it and swipe it by hand; it carries on when you let go. Price updates do not make it jump. It stays still if your phone is set to reduce motion.",
+        "Settings › Live ticker (also on the Live market screen): moving ticker on / off, speed Slow / Normal / Fast, and show / hide gold ₹, silver ₹, pepper futures and pepper spot (all on to start)."
+      ]
+    },
     {
       "version": "2.15.0",
       "notes": [

@@ -35,11 +35,12 @@
  * 2.14.7: statement import captures purchase date, identifiers and P&L; realised P&L report; responsive full-screen cover.
  * 2.14.9: start screen: FACTOR 68 lettering as its own image (img/factor68.*), lettering-free portrait cover, landscape cover for wide screens (all .webp precached).
  * 2.15.0: ISIN & BSE codes filled from BSE search (Settings › ISIN & BSE codes, auto every 6 h).
+ * 2.16.0: js/commodities.js (gold / silver ₹, NCDEX pepper) precached; NCDEX / IBJA pages stay network-only (cross-origin).
  * Bump VERSION whenever any shell file changes so clients pick up the new build. */
-var VERSION = 'mv-web-v2.15.0';
+var VERSION = 'mv-web-v2.16.0';
 var SHELL = [
   './', 'index.html', 'manifest.webmanifest',
-  'css/app.css', 'css/themes2.css', 'js/market.js',
+  'css/app.css', 'css/themes2.css', 'js/market.js', 'js/commodities.js',
   'js/config.js', 'js/mfcodes.js', 'js/core.js', 'js/vault.js', 'js/secure.js', 'js/account.js', 'js/gdrive.js', 'js/sectors.js', 'js/analytics.js', 'js/pdfdocs.js', 'js/net.js', 'js/livedata.js', 'js/charts.js', 'js/fdparse.js', 'js/fdocr.js', 'js/fdgroup.js', 'js/gsearch.js', 'js/stockanalysis.js', 'js/themeopts.js', 'js/app.js',
   'css/fonts/poppins-latin-400.woff2', 'css/fonts/poppins-latin-600.woff2', 'css/fonts/poppins-latin-700.woff2',
   'css/fonts/montserrat-latin-500.woff2', 'css/fonts/montserrat-latin-700.woff2', 'css/fonts/montserrat-latin-800.woff2',

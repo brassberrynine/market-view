@@ -6,7 +6,7 @@
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
   var STATE_KEY = 'fp_state_v1', CACHE_KEY = 'fp_cache_v1';
-  var APP_VERSION = '2.15.0';
+  var APP_VERSION = '2.16.0';
   var APP_NAME = 'Dugar MarketView', APP_FAMILY = 'Dugar Family';
   var Bridge = window.AndroidBridge || null;
   // Web build: no native bridge, so HTTP goes through js/net.js (CORS relays, queue, cache)
@@ -3479,6 +3479,7 @@
       ['sidepanel', '📌', 'Side panel (shortcuts)', S.settings.sidePanel ? 'On · ' + spItems().filter(Boolean).length + ' of 5 slots used' : 'Off · 5 quick shortcuts on the side of the screen'],
       ['codes', '🏷️', 'ISIN & BSE codes', (function () { var n = S.holdings.filter(C.needsCodes).length; return n ? n + ' stocks missing a code · tap to fill from BSE online' : 'Every stock has ISIN and BSE code'; })()],
       ['brokers', '🏦', 'Brokers, banks & accounts', 'Fix which broker / bank each account is with · add new ones'],
+      ['ticker', '📡', 'Live ticker', 'Moving ticker on / off and speed · gold ₹, silver ₹, NCDEX pepper futures & spot'],
       ['prices', '⚡', 'Live prices & data sources', S.settings.liveExchange ? 'NSE / BSE first, Yahoo fallback' : 'Yahoo only (~15 min delayed)'],
       ['security', '🔒', 'Security, PIN & fingerprint', S.settings.pin ? 'PIN on' + (window.Secure && Secure.bio.enrolled() ? ' · fingerprint / Face ID on' : '') + (S.settings.lockOnOpen ? ' · locks when opened' : ' · required for profiles') : 'No PIN set'],
       ['apikeys', '🔑', 'API keys & live data', apiKeysSummary()],
@@ -3511,6 +3512,7 @@
         else if (k === 'newlist') goDest('act:newlist');
         else if (k === 'sidepanel') openSidePanelSettings();
         else if (k === 'prices') openPriceSettings();
+        else if (k === 'ticker') { if (window.Market) window.Market.openTickerSettings(); else loadScript('js/market.js').then(function () { window.Market.init(window.DP); window.Market.openTickerSettings(); }, function (e) { toast(e.message); }); }
         else if (k === 'brokers') openBrokers();
         else if (k === 'codes') fillCodes({ manual: true }).then(function () { render(true); });
         else if (k === 'security') openSecurity();
@@ -7914,7 +7916,9 @@
   function exposeBridge() {
     window.DP = {
       yahoo(path) { return WEB ? window.WebNet.get(`https://query1.finance.yahoo.com${path}`, { ttl: 0 }) : yahoo(path); },
-      get(url) { return WEB ? window.WebNet.get(url, { ttl: 0 }) : httpGet(url); },
+      get(url, o) { return WEB ? window.WebNet.get(url, Object.assign({ ttl: 0 }, o || {})) : httpGet(url); },
+      // 2.16.0: the user's own relay (relay/worker.js) from an unlocked NSE / Breeze / BSE key, for NCDEX / IBJA pages
+      relay() { if (!WEB) return null; const k = liveKeys().filter(x => x.provider !== 'custom' && /^https:\/\//i.test(x.relayUrl || '') && x.relayToken)[0]; return k ? { url: String(k.relayUrl).replace(/\/+$/, ''), token: k.relayToken } : null; },
       toast, openSheet, esc, setTab,
       openSearch(q, eng) { return openGlobalSearch(q || '', eng || 'all'); },
       heldSymbols() { return stockSymbols(); },

@@ -15,6 +15,18 @@
 .lb-n { color: var(--muted); font-weight: 700; font-size: 11px; }
 .lb-p { font-weight: 800; font-variant-numeric: tabular-nums; }
 .lb-c { font-weight: 700; font-size: 11.5px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.lb-run { display: flex; gap: 8px; flex: 0 0 auto; }
+.lb-t { font-size: 10.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.lb-t:empty { display: none; }
+/* 2.16.0 moving ticker: JS moves .lb-run with translate3d (no layout), copies repeat it seamlessly */
+.lb-track.lb-mq { overflow: hidden; scroll-snap-type: none; touch-action: pan-y; cursor: grab; -webkit-user-select: none; user-select: none; mask-image: linear-gradient(90deg, transparent, #000 4%, #000 94%, transparent); -webkit-mask-image: linear-gradient(90deg, transparent, #000 4%, #000 94%, transparent); }
+.lb-track.lb-mq.dragging { cursor: grabbing; }
+.lb-track.lb-mq .lb-run { will-change: transform; backface-visibility: hidden; }
+.lb-track.lb-mq .lb-chip { scroll-snap-align: none; }
+.lb-track.lb-mq.dragging .lb-chip { pointer-events: none; }
+.lq-when { display: block; font-size: 10.5px; }
+.lq-when:empty { display: none; }
+@media (prefers-reduced-motion: reduce) { .lb-track.lb-mq .lb-run { transform: none !important; } }
 .lq-up .lq-c, .lq-up .lq-a { color: var(--gain); }
 .lq-dn .lq-c, .lq-dn .lq-a { color: var(--loss); }
 .lq-up .lq-sp { color: var(--gain); } .lq-dn .lq-sp { color: var(--loss); }
