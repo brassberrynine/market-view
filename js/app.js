@@ -6,7 +6,7 @@
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
   var STATE_KEY = 'fp_state_v1', CACHE_KEY = 'fp_cache_v1';
-  var APP_VERSION = '2.18.0';
+  var APP_VERSION = '2.18.1';
   var APP_NAME = 'Dugar MarketView', APP_FAMILY = 'Dugar Family';
   var Bridge = window.AndroidBridge || null;
   // Web build: no native bridge, so HTTP goes through js/net.js (CORS relays, queue, cache)
@@ -1993,18 +1993,41 @@
   function hasImportedPnl(h, key) { return h[key] !== undefined && h[key] !== null && h[key] !== '' && isFinite(+h[key]); }
   function rowHtml(r, mode) {
     var icon = CLASS_ICON[r.cls] || '💼';
-    var right;
-    if (mode === 'day') right = '<b>' + (r.m.hasPrice ? C.fmtINR(r.m.price) : '—') + '</b><span class="' + cls(r.dayChangePct) + '">' + C.fmtPct(r.dayChangePct) + '</span>';
-    else right = '<b>' + C.fmtINR(r.type === 'stock' && r.h.position === 'short' ? r.m.marketValue : r.value, 0) + '</b><span class="' + cls(r.pnl) + '">' + sgn(r.pnl, function (v) { return C.fmtINR(v, 0); }) + ' (' + C.fmtPct(r.pnlPct) + ')</span>';
+    var mkt = r.type === 'stock' || r.type === 'mf';
+    var money0 = function (v) { return C.fmtINR(v, 0); };
+    var pc = function (v) { return '<i class="pc">' + (Math.abs(v) >= 100 ? (v > 0 ? '+' : '') + Math.round(v) + '%' : C.fmtPct(v)) + '</i>'; };
+    var right, foot = '';
     var badge = r.type === 'stock' && r.h.position === 'short' ? ' <span class="badge short">SHORT</span>' : '';
     if (r.type === 'stock') badge += priceTag(r.m.priceSource);
-    var day = (r.type === 'stock' || r.type === 'mf') && r.m.hasPrice && r.m.priceSource !== 'file' && r.m.priceSource !== 'manual' && mode !== 'day' ? ' · <span class="' + cls(r.dayChange) + '">' + C.fmtPct(r.dayChangePct) + ' today</span>' : '';
-    var price = r.type === 'stock' && r.m.hasPrice ? ' · ' + C.fmtINR(r.m.price) + ' ' + srcTag(CACHE.quotes[C.yahooSymbol(r.h.symbol, r.h.exchange)]) : (r.type === 'mf' && r.m.hasPrice ? ' · NAV ' + C.fmtNum(r.m.price, 4) : '');
-    var statementPnl = hasImportedPnl(r.h, 'statementUnrealisedPnl') ? '<div class="li-sub">Statement unrealised P&amp;L ' + moneyS(+r.h.statementUnrealisedPnl) + '</div>' : '';
-    var realised = hasImportedPnl(r.h, 'realizedPnl') ? '<small class="' + cls(+r.h.realizedPnl) + '">Realised ' + moneyS(+r.h.realizedPnl) + '</small>' : '';
-    return '<div class="list-item' + (r.type === 'mf' ? ' mf-holding-row' : '') + '" data-id="' + esc(r.id) + '"><div class="avatar" style="background:' + (CLASS_COLOR[r.cls] || '#999') + '22;font-size:18px">' + icon + '</div>' +
-      '<div class="grow"><div class="li-title' + (r.type === 'mf' ? ' mf-holding-name' : '') + '">' + esc(r.name) + badge + '</div><div class="li-sub">' + esc(memberFilter ? '' : r.member + ' · ') + esc(r.sub) + (r.type === 'mf' ? (mfPlatformOf(r.h) ? ' · <span class="mf-plat">via ' + esc(mfPlatformOf(r.h)) + '</span>' : '') : (r.h.source && r.h.source !== 'Manual' ? ' · ' + esc(r.h.source) : '')) + '</div>' + (price || day ? '<div class="li-sub">' + price.replace(/^ · /, '') + day + '</div>' : '') + statementPnl + '</div>' +
-      '<div class="li-right">' + right + realised + '</div></div>';
+    var liveDay = mkt && r.m.hasPrice && r.m.priceSource !== 'file' && r.m.priceSource !== 'manual' && r.m.priceSource !== 'cost';
+    var price = r.type === 'stock' && r.m.hasPrice ? 'LTP ' + C.fmtINR(r.m.price) : (r.type === 'mf' && r.m.hasPrice ? 'NAV ' + C.fmtNum(r.m.price, 4) : '');
+    // 2.18.1: average cost per share / unit next to the price
+    var units = r.type === 'stock' ? +r.h.qty : (r.type === 'mf' ? +(r.h.units || r.h.qty) : 0);
+    var avg = r.type === 'stock' ? +r.h.avgPrice : (units > 0 && +r.invested > 0 ? +r.invested / units : 0);
+    var avgTxt = mkt && avg > 0 ? 'Avg ' + (r.type === 'mf' ? C.fmtNum(avg, 4) : C.fmtINR(avg)) : (mkt ? 'Avg —' : '');
+    var src = r.type === 'stock' && r.m.hasPrice ? srcTag(CACHE.quotes[C.yahooSymbol(r.h.symbol, r.h.exchange)]) : '';
+    if (mode === 'day') {
+      right = '<b>' + (r.m.hasPrice ? C.fmtINR(r.m.price) : '—') + '</b><span class="' + cls(r.dayChangePct) + '">' + C.fmtPct(r.dayChangePct) + '</span>';
+    } else if (mkt) {
+      // 2.18.1: three lines on the right: total value, today's change (middle), overall gain
+      var val = r.type === 'stock' && r.h.position === 'short' ? r.m.marketValue : r.value;
+      right = '<div class="metric-line"><small>Value</small><b>' + money0(val) + '</b></div>' +
+        '<div class="metric-line"><small>Today</small>' + (liveDay ? '<b class="' + cls(r.dayChange) + '">' + sgn(r.dayChange, money0) + ' ' + pc(r.dayChangePct) + '</b>' : '<b class="muted">—</b>') + '</div>' +
+        '<div class="metric-line"><small>Gain</small><b class="' + cls(r.pnl) + '">' + sgn(r.pnl, money0) + ' ' + pc(r.pnlPct) + '</b></div>';
+    } else {
+      right = '<b>' + money0(r.value) + '</b><span class="' + cls(r.pnl) + '">' + sgn(r.pnl, money0) + ' (' + C.fmtPct(r.pnlPct) + ')</span>';
+    }
+    // 2.18.1: unrealised and realised P&L together on one line under the row
+    var hasU = hasImportedPnl(r.h, 'statementUnrealisedPnl'), hasR = hasImportedPnl(r.h, 'realizedPnl');
+    if (mode !== 'day' && (hasU || hasR)) {
+      var u = hasU ? +r.h.statementUnrealisedPnl : r.pnl;
+      foot = '<div class="li-pnl"><span' + (hasU ? ' title="Unrealised P&amp;L as per the imported statement"' : '') + '><small>Unrealised</small> <b class="' + cls(u) + '">' + sgn(u, money0) + '</b></span>' +
+        '<span><small>Realised</small> <b class="' + (hasR ? cls(+r.h.realizedPnl) : 'muted') + '">' + (hasR ? sgn(+r.h.realizedPnl, money0) : '—') + '</b></span></div>';
+    }
+    return '<div class="list-item' + (r.type === 'mf' ? ' mf-holding-row' : '') + (mkt && mode !== 'day' ? ' hold3' : '') + '" data-id="' + esc(r.id) + '"><div class="avatar" style="background:' + (CLASS_COLOR[r.cls] || '#999') + '22;font-size:18px">' + icon + '</div>' +
+      '<div class="grow"><div class="li-title' + (r.type === 'mf' ? ' mf-holding-name' : '') + '">' + esc(r.name) + badge + '</div><div class="li-sub">' + esc(memberFilter ? '' : r.member + ' · ') + esc(r.sub) + (r.type === 'mf' ? (mfPlatformOf(r.h) ? ' · <span class="mf-plat">via ' + esc(mfPlatformOf(r.h)) + '</span>' : '') : (r.h.source && r.h.source !== 'Manual' ? ' · ' + esc(r.h.source) : '')) + '</div>' +
+      (price ? '<div class="li-sub li-price">' + price + '</div>' : '') + (avgTxt && mode !== 'day' ? '<div class="li-sub li-avg">' + avgTxt + '</div>' : '') + (src ? '<div class="li-sub">' + src + '</div>' : '') + '</div>' +
+      '<div class="li-right' + (mkt && mode !== 'day' ? ' three-lines' : '') + '">' + right + '</div>' + foot + '</div>';
   }
 
   function bindCommon(el) {

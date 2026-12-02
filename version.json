@@ -1,12 +1,15 @@
 {
-  "version": "2.18.0",
+  "version": "2.18.1",
   "notes": [
-    "Fix: NSE / BSE trading holidays. The app no longer shows 'Market open' or polls prices on exchange holidays (next: Fri 25 Dec 2026), 'Last session' and mutual fund day-change now skip holidays as well as weekends. Official 2026 list built in; Settings > Behaviour > Market holidays lets you add the 2027 dates once NSE publishes them.",
-    "New: privacy mode. The 👁 button in the top bar (and Settings > Behaviour) blurs every ₹ amount; press and hold an amount to peek; optional 'start with amounts hidden'.",
-    "New themes: Saffron Ivory (warm, Hindi-friendly Mukta), Monsoon Slate (flat dark, night reading) and High Contrast (AAA, big type, thick outlines, no animation).",
-    "Fix: low-contrast text in Nordic Frost, Sakura Pop, Soft indigo, Atom, Cobalt Paper and Sand (muted text) and Solar Flare (accent) now meets WCAG AA; a new test keeps every theme readable."
+    "Stocks list rearranged: Value, Today's change (middle) and Gain on the right; LTP and average cost on the left; unrealised and realised P&L together on one line under the stock."
   ],
   "history": [
+    {
+      "version": "2.18.1",
+      "notes": [
+        "Stocks list rearranged: Value, Today's change (middle) and Gain on the right; LTP and average cost on the left; unrealised and realised P&L together on one line under the stock."
+      ]
+    },
     {
       "version": "2.18.0",
       "notes": [

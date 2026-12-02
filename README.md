@@ -1,8 +1,11 @@
-# Dugar MarketView (web app) v2.18.0
+# Dugar MarketView (web app) v2.18.1
 
 **Dugar MarketView** · Dugar Family
 
 Family portfolio tracker (stocks, MFs, FDs, PPF/EPF/NPS…). Static PWA: all data stays in the browser on the device; optional account (2.9.0) keeps an encrypted copy in the user's own Google Drive (no server).
+
+## New in 2.18.1
+- Stocks list: Value, Today (middle) and Gain on the right; LTP and Avg cost on the left; Unrealised and Realised P&L on one line under each stock.
 
 ## New in 2.18.0
 - **Privacy mode** (`applyPrivacy` in `js/app.js`, `body.amt-hide` in `css/kits-2-18.css`): the 👁 button in the top bar blurs every amount (`.kpi`, `.hero .big`, `td.num`, `.li-right`, ...; tag any new amount with `data-amt`). Press and hold an amount to peek. `settings.hideAmt` / `settings.hideAmtOpen` (start hidden on every launch). Not encryption: it only hides the screen from onlookers.

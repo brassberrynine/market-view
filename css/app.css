@@ -2624,3 +2624,17 @@ html[data-menu-icons="colorful"] .nav-rudder button:nth-child(6n) svg { color: #
 .acct-row .check-row { margin: 8px 0 4px; }
 .acct-row .field { margin-bottom: 6px; }
 .acct-row .badge { margin-left: 4px; }
+
+/* 2.18.1: holding rows - value / today / gain on the right, avg cost on the left, unrealised + realised on one line */
+.list-item.hold3 { flex-wrap: wrap; row-gap: 6px; }
+.list-item.hold3 > .grow { flex: 1 1 0; min-width: 0; }
+.list-item.hold3 > .li-right.three-lines { min-width: 0; width: 54%; flex: 0 0 54%; }
+.list-item.hold3 .li-price { color: var(--text); font-weight: 600; }
+.list-item.hold3 .li-right.three-lines .metric-line b { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; }
+.list-item.hold3 .metric-line i.pc { font-style: normal; font-size: 10.5px; font-weight: 600; opacity: .85; }
+.list-item.hold3 .li-right.three-lines .metric-line small { flex-shrink: 0; }
+.list-item.hold3 .li-right.three-lines .metric-line:first-child b { font-size: 14.5px; }
+.list-item.hold3 .li-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.li-pnl { box-sizing: border-box; flex: 0 0 100%; display: flex; justify-content: space-between; gap: 10px; padding: 6px 0 0 52px; border-top: 1px dashed var(--line); font-size: 12px; }
+.li-pnl span { white-space: nowrap; }
+.li-pnl small { color: var(--muted); font-size: 11px; }
