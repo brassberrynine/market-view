@@ -1,8 +1,11 @@
-# Dugar MarketView (web app) v2.14.9
+# Dugar MarketView (web app) v2.15.0
 
 **Dugar MarketView** · Dugar Family
 
 Family portfolio tracker (stocks, MFs, FDs, PPF/EPF/NPS…). Static PWA: all data stays in the browser on the device; optional account (2.9.0) keeps an encrypted copy in the user's own Google Drive (no server).
+
+## New in 2.15.0
+- **ISIN & BSE codes:** `fillCodes()` in `js/app.js` fills a missing / malformed `h.isin` and `h.bseCode` of every stock from BSE's `getQouteSearch` (one line = symbol, ISIN, code; `Core.parseBseSearchFull`, `Core.needsCodes`). Valid saved values are never overwritten. Runs quietly after a price refresh (max every 6 h) and from *Settings › ISIN & BSE codes*. Results cached in `CACHE.codes`.
 
 ## New in 2.14.9
 

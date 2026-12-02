@@ -2079,6 +2079,25 @@
     });
     return code || (isin ? first : null);
   }
+  // 2.15.0: the whole matching line: { symbol, isin, code } (same rules as parseBseSearch), or null
+  function parseBseSearchFull(text, symbol, isin) {
+    var key = String(symbol || '').toUpperCase(), hit = null, first = null;
+    String(text).replace(/<[^>]+>/g, '\n').split(/\n/).forEach(function (l) {
+      var m = l.trim().match(/^(\S+)\s+(IN[EF]\w{9})\s+(\d{6})$/);
+      if (!m) return;
+      var o = { symbol: m[1].toUpperCase(), isin: m[2], code: m[3] };
+      if (!first) first = o;
+      if (!hit && ((isin && o.isin === isin) || o.symbol === key)) hit = o;
+    });
+    return hit || (isin ? first : null);
+  }
+  // 2.15.0: which stock holdings still need an ISIN and / or a BSE code
+  function needsCodes(h) {
+    if (!h || h.type !== 'stock') return false;
+    var okIsin = /^IN[A-Z0-9]{10}$/.test(String(h.isin || '').toUpperCase());
+    var okBse = /^\d{6}$/.test(String(h.bseCode || '').trim());
+    return !okIsin || !okBse;
+  }
 
 
   // ---------- readable stock names (ISIN / BSE scrip code -> company name) ----------
@@ -2205,7 +2224,7 @@
     uid: uid, viewClass: viewClass, emptyState: emptyState, validateBackup: validateBackup, migrate: migrate, STATE_VERSION: STATE_VERSION, suggestOrganise: suggestOrganise, orgBase: orgBase, brokerCanon: brokerCanon, sameSource: sameSource,
     detectSource: detectSource, brokerLabels: brokerLabels, setCustomBrokers: setCustomBrokers, brokerKind: brokerKind, sheetMeta: sheetMeta, textMeta: textMeta, parseHoldingReport: parseHoldingReport, parseClientHoldingReport: parseClientHoldingReport, pickByPrice: pickByPrice, looksLikeClientHoldingReport: looksLikeClientHoldingReport, parseDematStatement: parseDematStatement, looksLikeHoldingStatement: looksLikeHoldingStatement, isinCheck: isinCheck, cleanSecName: cleanSecName, personNameGuess: personNameGuess, folderKindGuess: folderKindGuess, folderBrokerGuess: folderBrokerGuess,
     ENTITIES: ENTITIES, entityGuess: entityGuess, personKey: personKey, holdingKey: holdingKey, mergeDrafts: mergeDrafts, snapshotDiff: snapshotDiff,
-    parseNseQuote: parseNseQuote, parseBseHeader: parseBseHeader, parseBseSearch: parseBseSearch, parseIstStamp: parseIstStamp,
+    parseNseQuote: parseNseQuote, parseBseHeader: parseBseHeader, parseBseSearch: parseBseSearch, parseBseSearchFull: parseBseSearchFull, needsCodes: needsCodes, parseIstStamp: parseIstStamp,
     isIsin: isIsin, isCodeLike: isCodeLike, knownName: knownName, stockName: stockName, stockLabel: stockLabel, needsName: needsName, setNameMap: setNameMap, KNOWN_NAMES: KNOWN_NAMES,
     capOf: capOf, CAP_LABEL: CAP_LABEL, CAP_ORDER: CAP_ORDER, CAP_COLOR: CAP_COLOR, setMfMap: setMfMap, normFolio: normFolio,
     parseDemat: parseDemat, dematFields: dematFields, fmtDemat: fmtDemat, dematFromText: dematFromText, dematMeta: dematMeta, migrateDemat: migrateDemat,

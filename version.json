@@ -1,10 +1,17 @@
 {
-  "version": "2.14.9",
+  "version": "2.15.0",
   "notes": [
-    "Start screen: the \"FACTOR 68\" lettering sits a little higher, leaving more room above \"Dugar Family Portfolio\" (the title stays where 2.14.8 put it).",
-    "On laptops, desktops and tablets held sideways the start screen is now truly full screen: a wide version of the bull & bear picture fills the whole screen, with the picture, FACTOR 68 and \"Dugar Family Portfolio\" centred and sized for the larger screen. Phones keep their layout."
+    "ISIN and BSE codes: every stock now gets its ISIN and BSE scrip code filled in by itself. A code you already have is kept; a missing or wrong-format one is looked up on BSE online (one search gives both) after a price refresh, at most every 6 hours, so newly imported shares get theirs too.",
+    "Settings › ISIN & BSE codes shows how many stocks still miss a code; tap it to fill them now. Delisted or suspended shares that BSE no longer lists are counted as not found. The codes show on each stock's screen (ISIN … · BSE …) and in the Excel / CSV export."
   ],
   "history": [
+    {
+      "version": "2.15.0",
+      "notes": [
+        "ISIN and BSE codes: every stock now gets its ISIN and BSE scrip code filled in by itself. A code you already have is kept; a missing or wrong-format one is looked up on BSE online (one search gives both) after a price refresh, at most every 6 hours, so newly imported shares get theirs too.",
+        "Settings › ISIN & BSE codes shows how many stocks still miss a code; tap it to fill them now. Delisted or suspended shares that BSE no longer lists are counted as not found. The codes show on each stock's screen (ISIN … · BSE …) and in the Excel / CSV export."
+      ]
+    },
     {
       "version": "2.14.9",
       "notes": [

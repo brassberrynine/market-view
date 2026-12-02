@@ -34,8 +34,9 @@
  * 2.14.8: holdings import reads files by content (xlsx / xls / CSV / UTF-16 text), fuzzy headers; title lower on the cover.
  * 2.14.7: statement import captures purchase date, identifiers and P&L; realised P&L report; responsive full-screen cover.
  * 2.14.9: start screen: FACTOR 68 lettering as its own image (img/factor68.*), lettering-free portrait cover, landscape cover for wide screens (all .webp precached).
+ * 2.15.0: ISIN & BSE codes filled from BSE search (Settings › ISIN & BSE codes, auto every 6 h).
  * Bump VERSION whenever any shell file changes so clients pick up the new build. */
-var VERSION = 'mv-web-v2.14.9';
+var VERSION = 'mv-web-v2.15.0';
 var SHELL = [
   './', 'index.html', 'manifest.webmanifest',
   'css/app.css', 'css/themes2.css', 'js/market.js',

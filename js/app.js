@@ -6,7 +6,7 @@
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
   var STATE_KEY = 'fp_state_v1', CACHE_KEY = 'fp_cache_v1';
-  var APP_VERSION = '2.14.9';
+  var APP_VERSION = '2.15.0';
   var APP_NAME = 'Dugar MarketView', APP_FAMILY = 'Dugar Family';
   var Bridge = window.AndroidBridge || null;
   // Web build: no native bridge, so HTTP goes through js/net.js (CORS relays, queue, cache)
@@ -276,6 +276,49 @@
       CACHE.bse[key] = code; saveCache(); return code;
     });
   }
+  // 2.15.0: fill missing ISIN and BSE scrip code of every stock from BSE's search (one lookup gives both).
+  // A valid ISIN / code already saved is kept; only empty or malformed ones are filled. Found codes are cached.
+  var CODEFILL = { running: false, lastAuto: 0 };
+  function lookupCodes(h) {
+    CACHE.codes = CACHE.codes || {};
+    var key = exSym(h), okIsin = /^IN[A-Z0-9]{10}$/.test(String(h.isin || '').toUpperCase());
+    var ck = okIsin ? String(h.isin).toUpperCase() : key;
+    if (CACHE.codes[ck]) return Promise.resolve(CACHE.codes[ck]);
+    var tries = [okIsin ? h.isin : null, /^\d{6}$/.test(key) ? key : null, key, h.name].filter(function (q, i, a) { return q && a.indexOf(q) === i; });
+    function next(i) {
+      if (i >= tries.length) return Promise.reject(new Error('not found'));
+      return httpGet('https://api.bseindia.com/Msource/1D/getQouteSearch.aspx?Type=EQ&text=' + encodeURIComponent(tries[i]) + '&flag=site').then(function (t) {
+        var o = C.parseBseSearchFull(t, key, okIsin ? String(h.isin).toUpperCase() : '');
+        if (!o && /^\d{6}$/.test(key)) { var all = C.parseBseSearchFull(t, '', ''); if (all && all.code === key) o = all; }
+        if (!o) return next(i + 1);
+        CACHE.codes[ck] = o; return o;
+      }, function () { return next(i + 1); });
+    }
+    return next(0);
+  }
+  function fillCodes(opts) {
+    opts = opts || {};
+    if (CODEFILL.running) return Promise.resolve(null);
+    var todo = S.holdings.filter(C.needsCodes);
+    if (!todo.length) { if (opts.manual) toast('All stocks already have ISIN and BSE code'); return Promise.resolve({ filled: 0, missing: 0 }); }
+    CODEFILL.running = true;
+    var filled = 0, missing = [];
+    if (opts.manual) toast('Looking up ISIN / BSE codes for ' + todo.length + ' stocks…');
+    return pool(todo, 2, function (h) {
+      return lookupCodes(h).then(function (o) {
+        var ch = false;
+        if (!/^IN[A-Z0-9]{10}$/.test(String(h.isin || '').toUpperCase()) && o.isin) { h.isin = o.isin; ch = true; }
+        if (!/^\d{6}$/.test(String(h.bseCode || '').trim()) && o.code) { h.bseCode = o.code; ch = true; }
+        if (ch) filled++;
+        if (C.needsCodes(h)) missing.push(h);
+      }, function () { missing.push(h); });
+    }).then(function () {
+      CODEFILL.running = false; saveCache();
+      if (filled) { save(); render(true); }
+      if (opts.manual) toast(filled + ' stocks updated' + (missing.length ? ' · ' + missing.length + ' not found online (delisted / suspended?)' : ''));
+      return { filled: filled, missing: missing.length };
+    });
+  }
   function bseQuote(h) {
     return bseCode(h).then(function (code) {
       return httpGet('https://api.bseindia.com/BseIndiaAPI/api/getScripHeaderData/w?Debtflag=&scripcode=' + code + '&seriesid=').then(function (t) {
@@ -303,6 +346,7 @@
     if (isFinite(q.dayHigh)) { nq.dayHigh = q.dayHigh; nq.dayLow = q.dayLow; }
     if (isFinite(q.high52)) { nq.high52 = q.high52; nq.low52 = q.low52; }
     if (!nq.name && q.name) nq.name = q.name;
+    if (q.isin) nq.isin = q.isin;
     delete nq.stale;
     CACHE.quotes[ys] = nq;
   }
@@ -442,6 +486,8 @@
     }).then(function (exchangeUpdated) {
       CACHE.lastRefresh = Date.now(); saveCache();
       if (exchangeUpdated) render(true);
+      // 2.15.0: quietly fill missing ISIN / BSE codes (at most every 6 h; new imports get theirs on the next refresh)
+      if (Date.now() - CODEFILL.lastAuto > 6 * 3600000 && S.holdings.some(C.needsCodes)) { CODEFILL.lastAuto = Date.now(); fillCodes().catch(function () { }); }
       else refreshDashboardPriceStatus();
       refreshing = false; $('#btnRefresh').classList.remove('spin');
       resolveStockNames().catch(function () { });
@@ -3431,6 +3477,7 @@
       ['nottrading', '💤', 'Not trading', 'Held stocks with no price, no trade for ' + A.NT_DAYS + ' days or zero volume · move them to a sub-folder'],
       ['newlist', '🆕', 'New listings', 'Stocks you hold that listed in the last 12 months'],
       ['sidepanel', '📌', 'Side panel (shortcuts)', S.settings.sidePanel ? 'On · ' + spItems().filter(Boolean).length + ' of 5 slots used' : 'Off · 5 quick shortcuts on the side of the screen'],
+      ['codes', '🏷️', 'ISIN & BSE codes', (function () { var n = S.holdings.filter(C.needsCodes).length; return n ? n + ' stocks missing a code · tap to fill from BSE online' : 'Every stock has ISIN and BSE code'; })()],
       ['brokers', '🏦', 'Brokers, banks & accounts', 'Fix which broker / bank each account is with · add new ones'],
       ['prices', '⚡', 'Live prices & data sources', S.settings.liveExchange ? 'NSE / BSE first, Yahoo fallback' : 'Yahoo only (~15 min delayed)'],
       ['security', '🔒', 'Security, PIN & fingerprint', S.settings.pin ? 'PIN on' + (window.Secure && Secure.bio.enrolled() ? ' · fingerprint / Face ID on' : '') + (S.settings.lockOnOpen ? ' · locks when opened' : ' · required for profiles') : 'No PIN set'],
@@ -3465,6 +3512,7 @@
         else if (k === 'sidepanel') openSidePanelSettings();
         else if (k === 'prices') openPriceSettings();
         else if (k === 'brokers') openBrokers();
+        else if (k === 'codes') fillCodes({ manual: true }).then(function () { render(true); });
         else if (k === 'security') openSecurity();
         else if (k === 'account') openAccount();
         else if (k === 'apikeys') setTab('apikeys');
