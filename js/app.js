@@ -6,7 +6,7 @@
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
   var STATE_KEY = 'fp_state_v1', CACHE_KEY = 'fp_cache_v1';
-  var APP_VERSION = '2.17.1';
+  var APP_VERSION = '2.17.2';
   var APP_NAME = 'Dugar MarketView', APP_FAMILY = 'Dugar Family';
   var Bridge = window.AndroidBridge || null;
   // Web build: no native bridge, so HTTP goes through js/net.js (CORS relays, queue, cache)
@@ -2218,12 +2218,19 @@
     function upd() { var kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)); document.documentElement.style.setProperty('--kb', (kb > 40 ? kb : 0) + 'px'); }
     vv.addEventListener('resize', upd); vv.addEventListener('scroll', upd); upd();
   })();
+  // 2.17.2: a text box that keeps focus after its sheet closes leaves Samsung's autofill bar (saved names such as
+  // "IFA Planet") over the bottom menu; drop that focus when a sheet closes or when you tap outside any text box
+  function dropFocus() { try { var ae = document.activeElement; if (ae && ae !== document.body && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) ae.blur(); } catch (e) { } }
+  document.addEventListener('touchstart', function (e) { var t = e.target; if (t && t.closest && !t.closest('input,textarea,select,label,[contenteditable]')) dropFocus(); }, { passive: true, capture: true });
+  document.addEventListener('visibilitychange', function () { if (document.hidden) dropFocus(); });
   function closeEntry(entry) {
     var i = sheetStack.indexOf(entry); if (i < 0) return;
+    dropFocus();
     sheetStack.splice(i, 1); entry.close(); syncBodyLock(); if (entry.onClose) entry.onClose();
   }
   function closeTop() {
     var e = sheetStack.pop();
+    dropFocus();
     if (e) { e.close(); syncBodyLock(); if (e.onClose) e.onClose(); return true; }
     return false;
   }

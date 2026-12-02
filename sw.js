@@ -38,7 +38,7 @@
  * 2.16.0: js/commodities.js (gold / silver ₹, NCDEX pepper) precached; NCDEX / IBJA pages stay network-only (cross-origin).
  * 2.17.0: js/mflist.js + data/mf-schemes.json (every AMFI scheme, ~8.9k) precached for instant offline fund search.
  * Bump VERSION whenever any shell file changes so clients pick up the new build. */
-var VERSION = 'mv-web-v2.17.1';
+var VERSION = 'mv-web-v2.17.2';
 var SHELL = [
   './', 'index.html', 'manifest.webmanifest',
   'css/app.css', 'css/themes2.css', 'js/market.js', 'js/commodities.js', 'js/mflist.js', 'data/mf-schemes.json',

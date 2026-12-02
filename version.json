@@ -1,9 +1,15 @@
 {
-  "version": "2.17.1",
+  "version": "2.17.2",
   "notes": [
-    "Mutual fund value now uses the latest AMFI NAV. mfapi.in is often a day behind; when a fund's NAV is older than the last trading day's, the app reads AMFI's own NAV file and takes the newer NAV (it was showing ₹41.91 L on 1 Dec NAV instead of ₹41.63 L on 2 Dec NAV)."
+    "Fix: the keyboard's saved-name strip (IIFL / IFA Planet chips) no longer stays over the bottom menu. A text box loses focus when its sheet closes or when you tap anywhere else."
   ],
   "history": [
+    {
+      "version": "2.17.2",
+      "notes": [
+        "Fix: the keyboard's saved-name strip (IIFL / IFA Planet chips) no longer stays over the bottom menu. A text box loses focus when its sheet closes or when you tap anywhere else."
+      ]
+    },
     {
       "version": "2.17.1",
       "notes": [
