@@ -6,7 +6,7 @@
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
   var STATE_KEY = 'fp_state_v1', CACHE_KEY = 'fp_cache_v1';
-  var APP_VERSION = '2.19.0';
+  var APP_VERSION = '2.19.1';
   var APP_NAME = 'Dugar MarketView', APP_FAMILY = 'Dugar Family';
   var Bridge = window.AndroidBridge || null;
   // Web build: no native bridge, so HTTP goes through js/net.js (CORS relays, queue, cache)
@@ -87,7 +87,7 @@
     var online = function (x) { return httpGet('https://api.mfapi.in/mf/search?q=' + encodeURIComponent(x)); };
     return window.MFLIST ? window.MFLIST.searchText(q, online) : online(q);
   }
-  function httpGet(url, headers) {
+  function httpGet(url, headers, hopts) {
     headers = Object.assign({ 'User-Agent': UA, 'Accept': 'application/json,text/plain,application/xml,*/*', 'Accept-Language': 'en-IN,en;q=0.9' }, headers || {});
     if (Bridge && Bridge.httpGet) {
       return new Promise(function (res, rej) {
@@ -97,7 +97,7 @@
         setTimeout(function () { if (pending[id]) { delete pending[id]; rej(new Error('Timeout')); } }, 35000);
       });
     }
-    if (WEB) return window.WebNet.get(url, { ttl: webTtl(url) });
+    if (WEB) return window.WebNet.get(url, { ttl: webTtl(url), pri: !!(hopts && hopts.pri) }); // 2.19.1: pri = the user is waiting on it
     return fetch(url).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); });
   }
   // in-memory response cache lifetimes for the web network layer
@@ -112,9 +112,10 @@
     if (/getQouteSearch/.test(url)) return 24 * 3600000;
     return 0;
   }
-  function yahoo(path) {
-    return httpGet('https://query1.finance.yahoo.com' + path).catch(function () {
-      return httpGet('https://query2.finance.yahoo.com' + path);
+  function yahoo(path, pri) {
+    var o = pri ? { pri: true } : null;
+    return httpGet('https://query1.finance.yahoo.com' + path, null, o).catch(function () {
+      return httpGet('https://query2.finance.yahoo.com' + path, null, o);
     });
   }
   function pool(items, n, fn) {
@@ -136,7 +137,7 @@
       var q = C.parseYahooChart(t); delete q.series; q.ts = Date.now(); q.src = 'yahoo';
       var old = CACHE.quotes[ys];
       if (old && (old.src === 'nse' || old.src === 'bse') && old.time >= q.time) { q.price = old.price; q.time = old.time; q.src = old.src; q.exCode = old.exCode; q.via = old.via; }
-      CACHE.quotes[ys] = q; return q;
+      CACHE.quotes[ys] = q; logCandle(ys); return q;
     });
   }
   // Web: batch quotes through Yahoo spark (20 symbols per request = Yahoo's max) to stay inside relay rate limits.
@@ -155,7 +156,8 @@
       if (isFinite(old.dayHigh)) { np.dayHigh = old.dayHigh; np.dayLow = old.dayLow; }
     }
     delete np.stale; delete np.series;
-    CACHE.quotes[s] = np;
+    if (!isFinite(np.open) && isFinite(old.open) && old.time && np.time && istDayKey(old.time) === istDayKey(np.time)) np.open = old.open;
+    CACHE.quotes[s] = np; logCandle(s);
   }
   function sparkBatch(b) {
     var qs = 'symbols=' + b.map(encodeURIComponent).join(',') + '&range=1d&interval=1d';
@@ -361,11 +363,23 @@
     if (typeof q.prevClose === 'number' && q.prevClose > 0) nq.prevClose = q.prevClose;
     else if (!(old.time && q.time && istDayKey(old.time) === istDayKey(q.time))) nq.prevClose = NaN; // 2.8.0: no stale previous close
     if (isFinite(q.dayHigh)) { nq.dayHigh = q.dayHigh; nq.dayLow = q.dayLow; }
+    if (isFinite(q.open) && q.open > 0) nq.open = q.open; else if (!(old.time && q.time && istDayKey(old.time) === istDayKey(q.time))) nq.open = NaN;
+    if (isFinite(q.volume) && q.volume > 0) nq.volume = q.volume;
     if (isFinite(q.high52)) { nq.high52 = q.high52; nq.low52 = q.low52; }
     if (!nq.name && q.name) nq.name = q.name;
     if (q.isin) nq.isin = q.isin;
     delete nq.stale;
-    CACHE.quotes[ys] = nq;
+    CACHE.quotes[ys] = nq; logCandle(ys);
+  }
+  // 2.19.1: keep each day's real candle (open / high / low / close / volume) from exchange quotes for the scans: { ys: { day: [o,h,l,c,v] } }, last 8 days
+  function logCandle(ys) {
+    var q = CACHE.quotes[ys];
+    if (!q || !(q.price > 0) || !q.time) return;
+    var d = istDayKey(q.time), wd = new Date(Date.parse(d + 'T00:00:00Z')).getUTCDay();
+    if (wd === 0 || wd === 6 || (window.Holidays && Holidays.isHoliday(d))) return;
+    var L = (CACHE.candles = CACHE.candles || {})[ys] || (CACHE.candles[ys] = {});
+    L[d] = [isFinite(q.open) && q.open > 0 ? +q.open : null, isFinite(q.dayHigh) && q.dayHigh > 0 ? +q.dayHigh : null, isFinite(q.dayLow) && q.dayLow > 0 ? +q.dayLow : null, +q.price, isFinite(q.volume) && q.volume > 0 ? +q.volume : null];
+    var ks = Object.keys(L).sort(); while (ks.length > 8) delete L[ks.shift()];
   }
   function exchangeBudget() {
     if (!WEB) return 300;
@@ -1412,6 +1426,7 @@
   function ensureEvents(force) {
     if (evJob) return evJob;
     if (!force && CACHE.events && CACHE.events.day === istDayKey() && CACHE.events.ok) return Promise.resolve();
+    if (!force && CACHE.events && CACHE.events.t && Date.now() - CACHE.events.t < 5 * 60000) return Promise.resolve(); // 2.19.1: a failed load no longer retries in a render loop
     var set = nseSymSet(); if (!Object.keys(set).length) return Promise.resolve();
     var now = Date.now(), D = 86400000, P = A.nseDateParam;
     var evUrl = 'https://www.nseindia.com/api/event-calendar?index=equities&from_date=' + P(now - 60 * D) + '&to_date=' + P(now + 90 * D);
@@ -1430,14 +1445,16 @@
     return evJob;
   }
 
-  var statsJob = null, statsProgress = null;
+  var statsJob = null, statsProgress = null, statsTried = {};
   function ensureStats(force) {
     if (statsJob) return statsJob;
     CACHE.stats = CACHE.stats || {};
     var today = istDayKey();
     var qk = A.periodRefs().qeKey;
-    var syms = stockSymbols().filter(function (s) { var st = CACHE.stats[s]; return force || !st || istDayKey(st.ts) !== today || st.qeKey !== qk || !('firstTrade' in st); });
+    var tnow = Date.now(); statsTried = statsTried || {};
+    var syms = stockSymbols().filter(function (s) { var st = CACHE.stats[s]; return force || ((!st || istDayKey(st.ts) !== today || st.qeKey !== qk || !('firstTrade' in st)) && !(tnow - (statsTried[s] || 0) < 5 * 60000)); });
     if (!syms.length) return Promise.resolve();
+    syms.forEach(function (s) { statsTried[s] = tnow; }); // 2.19.1: failed symbols wait 5 min instead of looping
     var batches = []; for (var i = 0; i < syms.length; i += 20) batches.push(syms.slice(i, i + 20));
     var done = 0; statsProgress = { done: 0, total: syms.length };
     function upd() { var p = $('#statsProg'); if (p) { p.querySelector('i').style.width = (statsProgress.done / statsProgress.total * 100).toFixed(0) + '%'; p.querySelector('span').textContent = statsProgress.done + ' / ' + statsProgress.total; } }
@@ -1735,6 +1752,20 @@
     if (sec === 'fiidii') { ensureFiiDii(); bindFiiDii(el); }
     if (sec === 'strategy' || sec === 'patterns') { ensureSignals(); bindSignals(el); }
   }
+  // 2.19.1: is today's daily candle formed? (IST clock, NSE 9:15 am - 3:30 pm, weekends and holidays.js)
+  function isTradingDay(k) { var wd = new Date(Date.parse(k + 'T00:00:00Z')).getUTCDay(); return wd !== 0 && wd !== 6 && !(window.Holidays && Holidays.isHoliday(k)); }
+  function prevTradingDay(k) { var d = new Date(Date.parse(k + 'T00:00:00Z')); for (var g = 0; g < 15; g++) { d.setUTCDate(d.getUTCDate() - 1); var x = d.toISOString().slice(0, 10); if (isTradingDay(x)) return x; } return k; }
+  function shortDay(k) { return k ? fmtDay(Date.parse(k + 'T00:00:00Z')).replace(/ \d{4}$/, '') : '—'; }
+  // latestDay: newest candle date in the data ('YYYY-MM-DD'). Returns { session, text, kind: live|formed|pending|closed|early }
+  function candleState(latestDay) {
+    var ist = new Date(Date.now() + 19800000), today = ist.toISOString().slice(0, 10), mins = ist.getUTCHours() * 60 + ist.getUTCMinutes();
+    var trading = isTradingDay(today), prev = prevTradingDay(today), session = trading && mins >= 555 ? today : prev;
+    var has = latestDay && latestDay >= session, lastTxt = latestDay ? shortDay(latestDay) : '—';
+    if (!trading) return { session: session, kind: 'closed', text: '🕯️ No candle today: market closed (' + (window.Holidays && Holidays.name(today) ? Holidays.name(today) : 'weekend') + '). Latest candle ' + lastTxt + (has ? ', formed.' : ' (the ' + shortDay(session) + ' candle is not in the data yet).') };
+    if (mins < 555) return { session: session, kind: 'early', text: '🕯️ Today\'s candle not formed yet: market opens 9:15 am. Using the ' + lastTxt + ' candle' + (has ? '.' : ' (the ' + shortDay(session) + ' candle is not in the data yet).') };
+    if (mins < 930) return { session: session, kind: 'live', text: '🕯️ Today\'s candle is still forming (live, about 15 min delayed). Signals confirm only after the 3:30 pm close.' };
+    return has ? { session: session, kind: 'formed', text: '🕯️ Today\'s candle formed (closed 3:30 pm).' } : { session: session, kind: 'pending', text: '🕯️ Today\'s candle not in the data yet: using ' + lastTxt + '. Tap Rescan after about 4 pm.' };
+  }
   // ---------------- 2.19.0: FII / DII activity, one-day strategies, chart patterns ----------------
   function sigUniverse() { return (S.settings && S.settings.sigUniverse) || 'held'; }
   function heldStockSet(scoped) {
@@ -1743,44 +1774,56 @@
     return set;
   }
   function majorSyms() { return (C.CAP_LARGE_LIST || []).slice(0, 100).map(function (s) { return C.yahooSymbol(s, 'NSE'); }); }
-  var SIG = { job: null, done: 0, total: 0, err: '' };
+  var SIG = { job: null, done: 0, total: 0, err: '', tried: {} };
   function sigFresh(e) {
     if (!e || !e.ts) return false;
     if (istDayKey(e.ts) !== istDayKey()) return false;
-    var ist = new Date(Date.now() + 19800000), mins = ist.getUTCHours() * 60 + ist.getUTCMinutes();
-    return !(mins >= 555 && mins <= 940 && Date.now() - e.ts > 30 * 60000); // during market hours, rescan after 30 min
+    var ist = new Date(Date.now() + 19800000), mins = ist.getUTCHours() * 60 + ist.getUTCMinutes(), today = ist.toISOString().slice(0, 10), age = Date.now() - e.ts;
+    if (!isTradingDay(today)) return true;
+    if (mins >= 555 && mins < 930) return age < 30 * 60000;                 // live candle: rescan every 30 min
+    var ets = new Date(e.ts + 19800000), emins = ets.getUTCHours() * 60 + ets.getUTCMinutes();
+    if (mins >= 935 && emins < 935) return false;                          // first look after the close: pick up the formed candle
+    if (mins >= 930 && e.day && e.day < today) return age < 20 * 60000;    // today's candle still missing: retry every 20 min
+    return true;
   }
-  function ensureSignals(force) {
+  function ensureSignals(force, bg) {
     if (SIG.job) return SIG.job;
     CACHE.sig = CACHE.sig || {};
     var want = Object.keys(heldStockSet(false));
     if (sigUniverse() !== 'held') majorSyms().forEach(function (y) { if (want.indexOf(y) < 0) want.push(y); });
-    var syms = want.filter(function (y) { return force || !sigFresh(CACHE.sig[y]); });
+    var now = Date.now();
+    // 2.19.1: never retry a symbol on its own within 3 min (a failed fetch used to re-render and re-fetch in a loop)
+    var syms = want.filter(function (y) { return force || (!sigFresh(CACHE.sig[y]) && !(now - (SIG.tried[y] || 0) < 3 * 60000)); });
     if (!syms.length) return Promise.resolve();
+    syms.forEach(function (y) { SIG.tried[y] = now; });
     var batches = []; for (var i = 0; i < syms.length; i += 20) batches.push(syms.slice(i, i + 20));
     SIG.done = 0; SIG.total = syms.length; SIG.err = '';
     SIG.job = pool(batches, 2, function (b) {
-      return yahoo('/v7/finance/spark?symbols=' + b.map(encodeURIComponent).join(',') + '&range=1y&interval=1d').then(function (t) {
+      return yahoo('/v7/finance/spark?symbols=' + b.map(encodeURIComponent).join(',') + '&range=6mo&interval=1d', !bg).then(function (t) {
         var B = Signals.bars(t);
         b.forEach(function (y) {
-          var bb = B[y];
+          var bb = Signals.mergeCandles(B[y], (CACHE.candles || {})[y]);
           if (!bb || bb.c.length < 60) { CACHE.sig[y] = { ts: Date.now(), s: [], p: [], n: bb ? bb.c.length : 0 }; return; }
           var k = bb.c.length - 1;
-          CACHE.sig[y] = { ts: Date.now(), at: bb.t[k], c: bb.c[k], chg: (bb.c[k] / bb.c[k - 1] - 1) * 100, s: Signals.strategies(bb), p: Signals.patterns(bb), n: bb.c.length };
+          var lc = Signals.lastCandle(bb);
+          CACHE.sig[y] = { ts: Date.now(), day: lc.day, real: lc.real, cnd: [lc.o, lc.h, lc.l, lc.c], at: bb.t[k], c: bb.c[k], chg: (bb.c[k] / bb.c[k - 1] - 1) * 100, s: Signals.strategies(bb), p: Signals.patterns(bb), n: bb.c.length };
         });
-      }, function (e) { SIG.err = (e && e.message) || 'Yahoo unavailable'; }).then(function () { SIG.done += b.length; if (tab === 'reports' && (rpSec === 'strategy' || rpSec === 'patterns')) render(true); });
-    }).then(function () { SIG.job = null; saveCache(); if (tab === 'reports') render(true); }, function () { SIG.job = null; });
+      }, function (e) { SIG.err = (e && e.message) || 'Yahoo unavailable'; }).then(function () { SIG.done += b.length; if (tab === 'reports' && (rpSec === 'strategy' || rpSec === 'patterns') && SIG.done < SIG.total) render(true); });
+    }).then(function () { SIG.job = null; saveCache(); if (tab === 'reports' && (rpSec === 'strategy' || rpSec === 'patterns')) render(true); }, function () { SIG.job = null; });
     return SIG.job;
   }
+  // 2.19.1: once the scans have been used, keep them current in the background (after the close it picks up the formed candle)
+  setTimeout(function bgSig() { try { if (CACHE.sig && Object.keys(CACHE.sig).length && !document.hidden) ensureSignals(false, true); } catch (e) { } setTimeout(bgSig, 20 * 60000); }, 30000);
   function sigRows(t, pick) {
     var held = heldStockSet(true), uni = sigUniverse(), list = [];
+    var sess = candleState('').session;
     var keys = uni === 'major' ? majorSyms() : Object.keys(held);
     if (uni === 'both') majorSyms().forEach(function (y) { if (keys.indexOf(y) < 0) keys.push(y); });
     keys.forEach(function (y) {
       var e = (CACHE.sig || {})[y]; if (!e) return;
       var h = held[y];
       (pick(e) || []).forEach(function (hit) {
-        list.push({ ys: y, hit: hit, held: !!h, label: h ? C.stockLabel(h) : y.replace(/\.(NS|BO)$/, ''), price: e.c, chg: e.chg, at: e.at });
+        list.push({ ys: y, hit: hit, held: !!h, session: sess, stale: !!(e.day && e.day < sess), cnd: e.real ? e.cnd : null, label: h ? C.stockLabel(h) : y.replace(/\.(NS|BO)$/, ''), price: e.c, chg: e.chg, at: e.at });
       });
     });
     return list;
@@ -1794,12 +1837,15 @@
       '</div><button type="button" class="btn sm ghost" id="sigReload">⟳ Rescan</button></div>';
     if (SIG.job) x += '<div class="pstat">🔎 Scanning daily charts <span>' + SIG.done + ' / ' + SIG.total + '</span><div class="prog"><i style="width:' + (SIG.total ? SIG.done / SIG.total * 100 : 0).toFixed(0) + '%"></i></div></div>';
     else if (SIG.err) x += '<p class="hint warn-t">Some charts did not load (' + esc(SIG.err) + '). Tap Rescan to try again.</p>';
-    x += '<p class="hint" style="margin:6px 0 0">' + (at ? 'Based on daily closes up to ' + fmtDay(at) + '. ' : '') + (kind === 'strategy' ? 'Setups for the next trading session.' : 'Patterns from swing highs / lows over the last ~6 months.') + ' Rule-based screens on Yahoo daily data, not investment advice.</p></div>';
+    var days = any.map(function (e) { return e.day || (e.at ? istDayKey(e.at) : ''); }).filter(Boolean).sort(), cs = candleState(days[days.length - 1]);
+    var realN = any.filter(function (e) { return e.real; }).length;
+    x += '<p class="cndl ' + cs.kind + '">' + esc(cs.text) + (any.length ? ' <small>' + realN + ' of ' + any.length + ' with a true open-high-low candle; the rest close-only.</small>' : '') + '</p>';
+    x += '<p class="hint" style="margin:6px 0 0">' + (kind === 'strategy' ? 'Setups for the next trading session.' : 'Patterns from swing highs / lows over the last ~6 months.') + ' Rule-based screens on Yahoo daily data, not investment advice.</p></div>';
     return x;
   }
   var sigBias = 'bull', patOpen = {};
   function sigTable(id, rows, extraCol) {
-    var cols = [{ k: 's', label: 'Stock', v: function (r) { return r.label; }, td: function (r) { return '<td class="nm"><b>' + esc(r.label) + '</b>' + (r.held ? ' <span class="badge">HELD</span>' : '') + '<small>' + esc(r.hit.why) + '</small></td>'; } },
+    var cols = [{ k: 's', label: 'Stock', v: function (r) { return r.label; }, td: function (r) { return '<td class="nm"><b>' + esc(r.label) + '</b>' + (r.held ? ' <span class="badge">HELD</span>' : '') + (r.stale ? ' <span class="badge neg" title="No candle for the latest session">no ' + esc(shortDay(r.session)) + ' candle</span>' : '') + '<small>' + esc(r.hit.why) + (r.cnd ? ' · O ' + C.fmtNum(r.cnd[0], 1) + ' H ' + C.fmtNum(r.cnd[1], 1) + ' L ' + C.fmtNum(r.cnd[2], 1) + ' C ' + C.fmtNum(r.cnd[3], 1) : '') + '</small></td>'; } },
       { k: 'p', label: 'Price', num: 1, v: function (r) { return r.price; }, td: function (r) { return '<td class="num">' + (isFinite(r.price) ? C.fmtINR(r.price) : '—') + '</td>'; } },
       { k: 'c', label: 'Day', num: 1, v: function (r) { return r.chg; }, td: function (r) { return fmtPctCell(r.chg, 6); } }];
     if (extraCol) cols.push(extraCol);
@@ -1839,7 +1885,7 @@
   }
 
   // FII / DII: NSE cash-market provisional figures (Rs crore) + FII F&O open interest from the participant-wise OI file (contracts)
-  var FD = { job: null, err: '', oiErr: '' };
+  var FD = { job: null, err: '', oiErr: '', tried: 0 };
   function nseDayKeys(n) { // last n trading days (IST), newest first, today included only after 6 pm
     var out = [], d = new Date(Date.now() + 19800000);
     if (d.getUTCHours() < 18) d.setUTCDate(d.getUTCDate() - 1);
@@ -1854,7 +1900,7 @@
   function fetchOI(k) {
     CACHE.fiiOI = CACHE.fiiOI || {};
     if (CACHE.fiiOI[k]) return Promise.resolve(CACHE.fiiOI[k]);
-    return httpGet(oiUrl(k, 'nsearchives.nseindia.com')).catch(function () { return httpGet(oiUrl(k, 'archives.nseindia.com')); }).then(function (t) {
+    return httpGet(oiUrl(k, 'nsearchives.nseindia.com'), null, { pri: true }).catch(function () { return httpGet(oiUrl(k, 'archives.nseindia.com'), null, { pri: true }); }).then(function (t) {
       var r = Signals.parseParticipantOI(t); r.key = k; CACHE.fiiOI[k] = r;
       var ks = Object.keys(CACHE.fiiOI).sort(); while (ks.length > 12) delete CACHE.fiiOI[ks.shift()];
       return r;
@@ -1866,8 +1912,9 @@
     var c = CACHE.fiidii, fresh = c.ts && Date.now() - c.ts < (c.date && fdKey(c.date) === nseDayKeys(1)[0] ? 6 * 3600000 : 20 * 60000);
     var keys = nseDayKeys(3), needOI = !(CACHE.fiiOI || {})[keys[0]] || !(CACHE.fiiOI || {})[keys[1]];
     if (fresh && !needOI && !force) return Promise.resolve();
-    FD.err = ''; FD.oiErr = '';
-    var cash = (fresh && !force) ? Promise.resolve() : httpGet('https://www.nseindia.com/api/fiidiiTradeReact').then(function (t) {
+    if (!force && Date.now() - FD.tried < 3 * 60000) return Promise.resolve(); // 2.19.1: no automatic retry loop
+    FD.tried = Date.now(); FD.err = ''; FD.oiErr = '';
+    var cash = (fresh && !force) ? Promise.resolve() : httpGet('https://www.nseindia.com/api/fiidiiTradeReact', null, { pri: true }).then(function (t) {
       var r = Signals.parseFiiDii(t);
       c.ts = Date.now(); c.date = r.date; c.fii = r.fii; c.dii = r.dii;
       if (r.date) { c.hist[fdKey(r.date)] = { fii: r.fii.net, dii: r.dii ? r.dii.net : null }; var hk = Object.keys(c.hist).sort(); while (hk.length > 60) delete c.hist[hk.shift()]; }
@@ -1958,11 +2005,13 @@
   // Held stocks with no price ever found, no trade for 90 days, or zero volume over 3 months. A virtual view: data stays in its folder
   // unless the user moves it to a real "Not trading" sub-folder.
   var volJob = null, VOL_TTL = 7 * 86400000;
+  var volTried = {};
   function ensureVol(force) {
     if (volJob) return volJob;
     CACHE.vol3m = CACHE.vol3m || {};
-    var syms = A.volumeCandidates(C.summarize(S, ctx(), {}).rows, CACHE.quotes).filter(function (sy) { var v = CACHE.vol3m[sy]; return force || !v || Date.now() - v.ts > VOL_TTL; });
+    var syms = A.volumeCandidates(C.summarize(S, ctx(), {}).rows, CACHE.quotes).filter(function (sy) { var v = CACHE.vol3m[sy]; return force || ((!v || Date.now() - v.ts > VOL_TTL) && !(Date.now() - (volTried[sy] || 0) < 5 * 60000)); });
     if (!syms.length) return Promise.resolve();
+    syms.forEach(function (sy) { volTried[sy] = Date.now(); });
     var batches = [], need = []; for (var i = 0; i < syms.length; i += 20) batches.push(syms.slice(i, i + 20));
     function put(sy, v) { CACHE.vol3m[sy] = { ts: Date.now(), sum: v.sum, bars: v.bars }; }
     volJob = pool(batches, 2, function (b) {
@@ -6498,6 +6547,11 @@
     var p = score === '' || score === undefined ? '' : 'Entered Piotroski score: ' + score + '/9 (' + StockAnalysis.scoreLabel(+score).toLowerCase() + ').';
     return [short, medium, rsi, d.cross, pe, p].filter(Boolean).join(' ');
   }
+  function saCandleHtml(d) {
+    var b = d.bars && d.bars[d.bars.length - 1]; if (!b) return '';
+    var day = istDayKey(b.time), cs = candleState(day);
+    return '<p class="cndl ' + cs.kind + '">' + esc(cs.text) + '<small>Last candle ' + esc(shortDay(day)) + ': O ' + C.fmtNum(b.open, 2) + ' · H ' + C.fmtNum(b.high, 2) + ' · L ' + C.fmtNum(b.low, 2) + ' · C ' + C.fmtNum(b.close, 2) + '</small></p>';
+  }
   function stockAnalysisResultHtml() {
     if (stockAnalysisLoading) return '<div class="card span2 sa-status" role="status">Loading daily candles and Screener fundamentals for <b>' + esc(stockAnalysisTicker) + '</b>…</div>';
     if (stockAnalysisError) return '<div class="card span2 sa-status warn-t" role="alert">' + esc(stockAnalysisError) + '</div>';
@@ -6521,7 +6575,7 @@
       '<section class="card span2 sa-result-head"><div><p class="eyebrow">LIVE MARKET DATA · YAHOO FINANCE</p><h2>' + esc(d.name || d.symbol) + '</h2><p class="muted">' + esc(d.symbol) + ' · ' + esc(d.currency || 'currency unavailable') + ' · data time ' + esc(fetched) + '</p></div><b class="sa-price">' + esc(C.fmtNum(d.price, 2)) + ' ' + esc(d.currency) + '</b></section>' +
       '<section class="card span2"><h3>Trend · daily moving averages</h3><div class="sa-metrics"><div><small>20 DMA</small><b>' + esc(C.fmtNum(d.ma20, 2)) + '</b></div><div><small>50 DMA</small><b>' + esc(C.fmtNum(d.ma50, 2)) + '</b></div><div><small>200 DMA</small><b>' + esc(C.fmtNum(d.ma200, 2)) + '</b></div><div><small>Alignment</small><b>' + esc(d.alignment) + '</b></div></div><p class="hint">' + esc(d.cross || 'No 50 / 200 DMA cross detected in the last 20 trading sessions.') + '</p></section>' +
       '<section class="card"><h3>Momentum · RSI</h3><div class="sa-metrics"><div><small>Daily RSI (14)</small><b>' + esc(isFinite(d.dailyRsi) ? d.dailyRsi.toFixed(1) : '—') + '</b><small>' + esc(stockAnalysisRsiText(d.dailyRsi)) + '</small></div><div><small>Weekly RSI (14)</small><b>' + esc(isFinite(d.weeklyRsi) ? d.weeklyRsi.toFixed(1) : '—') + '</b><small>' + esc(stockAnalysisRsiText(d.weeklyRsi)) + '</small></div></div><p class="hint">RSI is a momentum measure, not a promise of a reversal.</p></section>' +
-      '<section class="card"><h3>Recent candles &amp; levels</h3>' + patterns + '<p class="hint">Recent 20-session range: support area ' + esc(C.fmtNum(d.support, 2)) + ' · resistance area ' + esc(C.fmtNum(d.resistance, 2)) + '. These are approximate, not fixed levels.</p></section>' +
+      '<section class="card"><h3>Recent candles &amp; levels</h3>' + saCandleHtml(d) + patterns + '<p class="hint">Recent 20-session range: support area ' + esc(C.fmtNum(d.support, 2)) + ' · resistance area ' + esc(C.fmtNum(d.resistance, 2)) + '. These are approximate, not fixed levels.</p></section>' +
       '<section class="card span2"><h3>Fundamentals</h3>' + fundamentals + '<div class="sa-actions"><a class="btn sm ghost" href="' + esc(screenerUrl) + '" target="_blank" rel="noopener noreferrer">Open Screener · fundamentals &amp; peers ↗</a><a class="btn sm ghost" href="' + esc(tvUrl) + '" target="_blank" rel="noopener noreferrer">Open TradingView chart ↗</a></div><div class="sa-score"><label for="saFScore">Piotroski F-score (verified manually)</label><input id="saFScore" type="number" min="0" max="9" step="1" value="' + esc(score) + '" placeholder="0–9"><span id="saScoreLabel">' + fscore + '</span></div><p class="hint">The public data feed does not provide a verified Piotroski score or peer median. Enter a score after checking the source; it is not saved. Historical P/E uses annual EPS and the nearest available daily close around each March fiscal year-end.</p></section>' +
       '<section class="card span2"><h3>Signal summary · not investment advice</h3><p id="saVerdict">' + esc(stockAnalysisVerdict(d, f, score)) + '</p><p class="hint">Signals describe historical price data only. They do not predict returns or account for your risk, taxes or investment goals.</p></section></div>';
   }
@@ -6535,9 +6589,9 @@
     var request = ++stockAnalysisRequest, result = $('#saResult');
     if (result) result.innerHTML = stockAnalysisResultHtml();
     if (tab === 'fundamentals') render(true);
-    var chart = yahoo('/v8/finance/chart/' + encodeURIComponent(ticker) + '?range=5y&interval=1d').then(function (text) { return StockAnalysis.analyzeChart(text); });
+    var chart = yahoo('/v8/finance/chart/' + encodeURIComponent(ticker) + '?range=5y&interval=1d', true).then(function (text) { return StockAnalysis.analyzeChart(text); });
     var code = ticker.replace(/\.(NS|BO)$/, '');
-    var fundamentals = httpGet('https://www.screener.in/company/' + encodeURIComponent(code) + '/').then(function (text) {
+    var fundamentals = httpGet('https://www.screener.in/company/' + encodeURIComponent(code) + '/', null, { pri: true }).then(function (text) {
       return StockAnalysis.parseFundamentals(text);
     }).catch(function (e) { return { pe: NaN, eps: [], error: e.message }; });
     fundamentals.then(function (f) {

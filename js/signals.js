@@ -17,13 +17,14 @@
     var ts = c.timestamp || [], q = (c.indicators && c.indicators.quote && c.indicators.quote[0]) || {};
     var cl = q.close || (c.indicators && c.indicators.adjclose && c.indicators.adjclose[0] && c.indicators.adjclose[0].adjclose) || c.close || [];
     if (!ts.length && Array.isArray(c.close)) ts = c.timestamp || [];
-    var out = { t: [], o: [], h: [], l: [], c: [], v: [], ohlc: !!(q.open && q.high && q.low) };
+    var out = { t: [], o: [], h: [], l: [], c: [], v: [], real: [], ohlc: !!(q.open && q.high && q.low) };
     for (var i = 0; i < cl.length; i++) {
       var C0 = cl[i]; if (!fin(C0) || C0 <= 0) continue;
       var prev = out.c.length ? out.c[out.c.length - 1] : C0;
       var O = out.ohlc && fin(q.open[i]) ? q.open[i] : prev, H = out.ohlc && fin(q.high[i]) ? q.high[i] : Math.max(O, C0), L = out.ohlc && fin(q.low[i]) ? q.low[i] : Math.min(O, C0);
       out.t.push(ts[i] ? ts[i] * 1000 : 0); out.o.push(O); out.h.push(Math.max(H, O, C0)); out.l.push(Math.min(L, O, C0)); out.c.push(C0);
       out.v.push(q.volume && fin(q.volume[i]) ? q.volume[i] : NaN);
+      out.real.push(out.ohlc && fin(q.open[i]) && fin(q.high[i]) && fin(q.low[i])); // true candle (open / high / low known), not close-only
     }
     // spark / chart often omit today's bar until the next day: add it from meta (regularMarketPrice / day high / low)
     var mt = c.meta || {};
@@ -32,7 +33,7 @@
       if (lt && Math.floor((mtm + 19800000) / 864e5) > Math.floor((lt + 19800000) / 864e5)) {
         var pc = out.c[out.c.length - 1], P = mt.regularMarketPrice;
         var MH = fin(mt.regularMarketDayHigh) ? mt.regularMarketDayHigh : Math.max(P, pc), ML = fin(mt.regularMarketDayLow) ? mt.regularMarketDayLow : Math.min(P, pc);
-        out.t.push(mtm); out.o.push(fin(mt.regularMarketOpen) ? mt.regularMarketOpen : pc); out.h.push(Math.max(MH, P)); out.l.push(Math.min(ML, P)); out.c.push(P); out.v.push(fin(mt.regularMarketVolume) ? mt.regularMarketVolume : NaN);
+        out.t.push(mtm); out.o.push(fin(mt.regularMarketOpen) ? mt.regularMarketOpen : pc); out.h.push(Math.max(MH, P)); out.l.push(Math.min(ML, P)); out.c.push(P); out.v.push(fin(mt.regularMarketVolume) ? mt.regularMarketVolume : NaN); out.real.push(fin(mt.regularMarketOpen) && fin(mt.regularMarketDayHigh) && fin(mt.regularMarketDayLow));
       }
     }
     return out.c.length ? out : null;
@@ -43,6 +44,33 @@
     else if (j && j.chart && j.chart.result && j.chart.result[0]) { var c = j.chart.result[0], b = oneBars(c); if (b) out[(c.meta && c.meta.symbol) || '_'] = b; }
     else if (j && typeof j === 'object') Object.keys(j).forEach(function (k) { var r = j[k]; if (r && (r.close || r.timestamp)) { var b = oneBars(r); if (b) out[k] = b; } }); // v8 spark map form
     return out;
+  }
+
+  function istDay(ms) { return new Date(ms + 19800000).toISOString().slice(0, 10); }
+  // 2.19.1: lay real daily candles (from exchange quotes, kept per day) over close-only bars; a newer day is appended.
+  // log: { 'YYYY-MM-DD': [open, high, low, close, volume] }
+  function mergeCandles(b, log) {
+    if (!b || !log) return b;
+    var days = Object.keys(log).sort(), idx = {};
+    b.t.forEach(function (t, k) { if (t) idx[istDay(t)] = k; });
+    days.forEach(function (d) {
+      var x = log[d]; if (!x || !(x[3] > 0)) return;
+      var k = idx[d];
+      if (k === undefined) {
+        var lastD = b.t.length ? istDay(b.t[b.t.length - 1]) : '';
+        if (d <= lastD) return;
+        b.t.push(Date.parse(d + 'T10:00:00Z')); b.o.push(x[0]); b.h.push(x[1]); b.l.push(x[2]); b.c.push(x[3]); b.v.push(fin(x[4]) ? x[4] : NaN); b.real.push(fin(x[0]) && fin(x[1]) && fin(x[2]));
+        idx[d] = b.t.length - 1; return;
+      }
+      if (fin(x[0]) && fin(x[1]) && fin(x[2])) { b.o[k] = x[0]; b.h[k] = Math.max(x[1], x[0], b.c[k]); b.l[k] = Math.min(x[2], x[0], b.c[k]); b.real[k] = true; }
+      if (fin(x[4]) && !fin(b.v[k])) b.v[k] = x[4];
+    });
+    return b;
+  }
+  function lastCandle(b) { // what the newest bar is: date, open / high / low / close, true candle or close-only
+    if (!b || !b.c.length) return null;
+    var k = b.c.length - 1;
+    return { day: b.t[k] ? istDay(b.t[k]) : '', o: b.o[k], h: b.h[k], l: b.l[k], c: b.c[k], real: !!(b.real && b.real[k]) };
   }
 
   // ---------- indicators ----------
@@ -88,8 +116,9 @@
     if (e20[i] > e50[i] && c[i] > e50[i] && e50[i] >= e50[i - 10] && dipped && c[i] > h[i - 1] && c[i] > e20[i] && r[i] >= 45 && r[i] <= 68)
       add('sword', 'bounce off 20-day EMA ' + e20[i].toFixed(1) + ' · RSI ' + r[i].toFixed(0));
     var fell = (maxOf(c, i - 20, i - 3) / minOf(c, i - 5, i - 1) - 1) >= 0.07 || minOf(r, i - 5, i - 1) < 35;
-    var engulf = b.ohlc && c[i - 1] < o[i - 1] && c[i] > o[i] && c[i] >= o[i - 1] && o[i] <= c[i - 1];
-    var hammer = b.ohlc && lowWick >= 2 * body && upWick <= body && c[i] >= o[i] && rng > 0;
+    var R = b.real || [], real2 = !!(R[i] && R[i - 1]), real1 = !!R[i];
+    var engulf = real2 && c[i - 1] < o[i - 1] && c[i] > o[i] && c[i] >= o[i - 1] && o[i] <= c[i - 1];
+    var hammer = real1 && lowWick >= 2 * body && upWick <= body && c[i] >= o[i] && rng > 0;
     var rsiUp = r[i] > 40 && minOf(r, i - 5, i - 1) < 32;
     if (fell && c[i] < e50[i] * 1.03 && chg > 0.5 && (engulf || hammer || rsiUp))
       add('dagger', (engulf ? 'bullish engulfing' : hammer ? 'hammer' : 'RSI back above 40') + ' after a fall · RSI ' + r[i].toFixed(0));
@@ -100,8 +129,8 @@
     if (e20[i] < e50[i] && c[i] < e50[i] && e50[i] <= e50[i - 10] && popped && c[i] < l[i - 1] && c[i] < e20[i] && r[i] <= 55 && r[i] >= 32)
       add('bsword', 'rejected at 20-day EMA ' + e20[i].toFixed(1) + ' · RSI ' + r[i].toFixed(0));
     var rose = (maxOf(c, i - 5, i - 1) / minOf(c, i - 20, i - 3) - 1) >= 0.07 || maxOf(r, i - 5, i - 1) > 65;
-    var bengulf = b.ohlc && c[i - 1] > o[i - 1] && c[i] < o[i] && c[i] <= o[i - 1] && o[i] >= c[i - 1];
-    var star = b.ohlc && upWick >= 2 * body && lowWick <= body && c[i] <= o[i] && rng > 0;
+    var bengulf = real2 && c[i - 1] > o[i - 1] && c[i] < o[i] && c[i] <= o[i - 1] && o[i] >= c[i - 1];
+    var star = real1 && upWick >= 2 * body && lowWick <= body && c[i] <= o[i] && rng > 0;
     var rsiDn = r[i] < 60 && maxOf(r, i - 5, i - 1) > 68;
     if (rose && c[i] > e50[i] * 0.97 && chg < -0.5 && (bengulf || star || rsiDn))
       add('bdagger', (bengulf ? 'bearish engulfing' : star ? 'shooting star' : 'RSI back below 60') + ' after a rise · RSI ' + r[i].toFixed(0));
@@ -263,6 +292,6 @@
     return out;
   }
 
-  var api = { bars: bars, strategies: strategies, patterns: patterns, STRATS: STRATS, PATTERNS: PATTERNS, parseFiiDii: parseFiiDii, parseParticipantOI: parseParticipantOI, _ema: emaArr, _rsi: rsiArr };
+  var api = { bars: bars, mergeCandles: mergeCandles, lastCandle: lastCandle, istDay: istDay, strategies: strategies, patterns: patterns, STRATS: STRATS, PATTERNS: PATTERNS, parseFiiDii: parseFiiDii, parseParticipantOI: parseParticipantOI, _ema: emaArr, _rsi: rsiArr };
   if (typeof module === 'object' && module.exports) module.exports = api; else root.Signals = api;
 })(typeof window !== 'undefined' ? window : this);

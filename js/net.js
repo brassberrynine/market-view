@@ -68,8 +68,17 @@
     }
     if (queue.length && soonest !== Infinity && inflight < MAX_INFLIGHT) timer = setTimeout(pump, Math.max(30, soonest));
   }
-  function schedule(lane, run) {
-    return new Promise(function (res, rej) { queue.push({ lane: lane, run: run, res: res, rej: rej }); pump(); });
+  // 2.19.1: pri jobs (what the user is waiting on: Analyze stock, an open report) go ahead of background jobs
+  function schedule(lane, run, pri) {
+    return new Promise(function (res, rej) {
+      var job = { lane: lane, run: run, res: res, rej: rej, pri: !!pri, url: curUrl };
+      if (pri) { var k = 0; while (k < queue.length && queue[k].pri) k++; queue.splice(k, 0, job); } else queue.push(job);
+      pump();
+    });
+  }
+  var curUrl = '';
+  function bump(url) { // an already-queued background request the user now waits on: move it to the front
+    for (var k = queue.length - 1; k >= 0; k--) if (queue[k].url === url && !queue[k].pri) { var jb = queue.splice(k, 1)[0]; jb.pri = true; var m = 0; while (m < queue.length && queue[m].pri) m++; queue.splice(m, 0, jb); }
   }
   function queueSize() { return queue.length + inflight; }
 
@@ -164,7 +173,7 @@
   // a relay that refuses one upstream host (e.g. jina blocking news.google.com) is skipped for that host only
   var hostBlocks = {}, coolHosts = {};
   function blockKey(s) { return s.lane + '|' + s.target; }
-  function attempt(s) {
+  function attempt(s, pri) {
     var now = Date.now();
     var cool = Math.max(LANES[s.lane].coolUntil, coolHosts[blockKey(s)] || 0);
     if (cool > now) return Promise.reject(Object.assign(new Error((s.lane === 'rss' ? 'News' : 'Data') + ' relay busy, retry in ' + Math.ceil((cool - now) / 1000) + ' s'), { status: 429 }));
@@ -182,7 +191,7 @@
         else if (e.status === 403 || e.status === 451 || /blocked|abuse/i.test(e.message)) hostBlocks[blockKey(s)] = Date.now() + 15 * 60000;
         throw e;
       });
-    });
+    }, pri);
   }
 
   /** GET url as text. opts.ttl (ms) enables the in-memory cache; opts.check(text) may throw to reject a reply. Rejects with the last error. */
@@ -190,12 +199,13 @@
     opts = opts || {};
     var hit = cacheGet(url, opts.ttl);
     if (hit !== null) return Promise.resolve(hit);
-    if (inflightReq[url]) return inflightReq[url];
+    if (inflightReq[url]) { if (opts.pri) bump(url); return inflightReq[url]; }
     var list = strategies(url), i = 0, lastErr = null;
     function next() {
       if (i >= list.length) return Promise.reject(lastErr || new Error('No route'));
       var s = list[i++];
-      return attempt(s).then(function (t) { if (opts.check) opts.check(t); return t; }).catch(function (e) { lastErr = e; return next(); }); // 2.16.0: opts.check(text) throws -> try the next route
+      curUrl = url;
+      return attempt(s, opts.pri).then(function (t) { if (opts.check) opts.check(t); return t; }).catch(function (e) { lastErr = e; return next(); }); // 2.16.0: opts.check(text) throws -> try the next route
     }
     var p = next().then(function (t) {
       delete inflightReq[url];

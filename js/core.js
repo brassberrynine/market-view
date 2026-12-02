@@ -602,6 +602,7 @@
       exchange: m.fullExchangeName || m.exchangeName,
       price: m.regularMarketPrice, prevClose: prev,
       dayHigh: m.regularMarketDayHigh, dayLow: m.regularMarketDayLow, volume: m.regularMarketVolume,
+      open: isFinite(m.regularMarketOpen) ? m.regularMarketOpen : (m.range === '1d' && r.indicators && r.indicators.quote && r.indicators.quote[0] && r.indicators.quote[0].open ? r.indicators.quote[0].open.filter(function (x) { return isFinite(x) && x !== null; })[0] : undefined), // 2.19.1: today's candle
       high52: m.fiftyTwoWeekHigh, low52: m.fiftyTwoWeekLow,
       time: m.regularMarketTime ? m.regularMarketTime * 1000 : Date.now(),
       series: series
@@ -2053,7 +2054,7 @@
       if (!isFinite(lp) || lp <= 0) throw new Error('No NSE price');
       var t2 = parseIstStamp(e.lastUpdateTime);
       return {
-        symbol: md.symbol, name: md.companyName, isin: md.isinCode, price: lp, prevClose: pnum(md.previousClose),
+        symbol: md.symbol, name: md.companyName, isin: md.isinCode, price: lp, prevClose: pnum(md.previousClose), open: pnum(md.open !== undefined ? md.open : pi.open),
         dayHigh: pnum(md.dayHigh), dayLow: pnum(md.dayLow), high52: pnum(pi.yearHigh), low52: pnum(pi.yearLow),
         volume: pnum(ti.totalTradedVolume), time: isFinite(t2) ? t2 : Date.now(), src: 'nse'
       };
@@ -2064,7 +2065,7 @@
     var t = parseIstStamp((j.metadata && j.metadata.lastUpdateTime) || (j.preOpenMarket && j.preOpenMarket.lastUpdateTime));
     return {
       symbol: j.info && j.info.symbol, name: j.info && j.info.companyName,
-      price: pnum(p.lastPrice), prevClose: pnum(p.previousClose), dayHigh: pnum(hl.max), dayLow: pnum(hl.min),
+      price: pnum(p.lastPrice), prevClose: pnum(p.previousClose), dayHigh: pnum(hl.max), dayLow: pnum(hl.min), open: pnum(p.open),
       high52: pnum(w.max), low52: pnum(w.min), time: isFinite(t) ? t : Date.now(), src: 'nse'
     };
   }

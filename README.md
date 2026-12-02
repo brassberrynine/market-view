@@ -4,6 +4,11 @@
 
 Family portfolio tracker (stocks, MFs, FDs, PPF/EPF/NPS…). Static PWA: all data stays in the browser on the device; optional account (2.9.0) keeps an encrypted copy in the user's own Google Drive (no server).
 
+## New in 2.19.1
+- Fix: Reports (and the dashboard) could freeze when NSE or Yahoo didn't answer. A failed load kept retrying and redrawing nonstop; now it waits 3 to 5 minutes, or until you tap Reload / Rescan.
+- Faster: what you're waiting on (Analyze stock, a report you open, FII / DII) now jumps ahead of background price updates. Strategy and pattern scans use 6 months of data instead of a year.
+- Daily candle check: scans and Analyze stock show whether today's candle has formed (before 9:15 am, live until 3:30 pm, formed after close, or not in the data yet). Stocks whose latest candle is missing are badged. Scans refresh every 30 min in market hours and retry every 20 min after close until the day's candle arrives. Real open-high-low candles from live quotes are kept for 8 days.
+
 ## New in 2.19.0
 - Reports › FII / DII (NSE cash provisional + FII F&O open interest), One-day strategies (Cannon / Sword / Dagger and bearish setups), Chart patterns (triangle, H&S, flag, wedge, channel, multiple top/bottom, rounding). Scans held stocks, Nifty 100 or both (js/signals.js, tests/signals.test.js).
 
