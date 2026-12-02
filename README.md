@@ -1,8 +1,13 @@
-# Dugar MarketView (web app) v2.14.8
+# Dugar MarketView (web app) v2.14.9
 
 **Dugar MarketView** · Dugar Family
 
 Family portfolio tracker (stocks, MFs, FDs, PPF/EPF/NPS…). Static PWA: all data stays in the browser on the device; optional account (2.9.0) keeps an encrypted copy in the user's own Google Drive (no server).
+
+## New in 2.14.9
+
+- **Start screen lettering:** "FACTOR 68" is now its own image (`img/factor68.webp`, `.png` fallback, cut from the cover with transparency) over a lettering-free cover (`img/cover-bull-bear-2.webp` / `.jpg`, which replace `cover-bull-bear.*`). On phones it sits at 77.2% of the cover (was 80%), so there is more room above the title, which stays at 85.4%.
+- **Full-screen desktop cover:** at `(min-width: 700px) and (min-aspect-ratio: 1/1)` (laptops, desktops, landscape tablets, wide phones held sideways) the picture switches to a 2400 × 1080 landscape cover (`img/cover-bull-bear-wide.webp` / `.jpg`; the leather background extended on both sides, bull & bear centred at 14–58% of the height) with `object-fit: cover`, so there is no letterboxed phone frame. FACTOR 68 (63.5%) and the title (75%) are centred and sized from the screen height. Portrait phones and portrait tablets keep the 2.14.8 layout apart from the raised lettering. All three `.webp` files are in the service-worker `SHELL`.
 
 ## New in 2.14.8
 

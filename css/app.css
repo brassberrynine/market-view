@@ -899,14 +899,18 @@ body.layout-compact .drawer-nav button { padding: 9px 12px; font-size: 14px; }
   background: #111; color: #f3e2b5; transition: opacity .4s ease, visibility .4s; animation: splashAuto .45s ease 7.2s forwards; }
 .splash.out { opacity: 0; visibility: hidden; pointer-events: none; }
 .splash-stage { position: relative; flex: none; height: 100vh; height: 100dvh; aspect-ratio: 768 / 1376; width: auto; container-type: size; }
-.splash-stage picture { position: absolute; inset: 0; display: block; }
+.splash-stage picture:not(.splash-f68) { position: absolute; inset: 0; display: block; }
 .splash-cover { display: block; width: 100%; height: 100%; max-width: none; object-fit: cover; object-position: 50% 100%; background: #1a1a1a; transform-origin: 50% 84%;
   animation: splashCover 7.4s ease-out both; }
 /* wide screens: soften the picture's left / right edges into the #111 surround */
 @media (min-aspect-ratio: 768 / 1376) {
-  .splash-stage picture { -webkit-mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent); mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent); }
+  .splash-stage picture:not(.splash-f68) { -webkit-mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent); mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent); }
 }
 /* 2.14.8: a little lower, just under "FACTOR 68"; on phones with a home-indicator inset it never runs into the tap hint */
+/* 2.14.9: "FACTOR 68" is its own image (504 x 71 of the 768 x 1376 cover), raised a little above where the cover had it (80%) for more room over the title */
+.splash-f68 { position: absolute; left: 0; right: 0; margin: 0 auto; top: 77.2%; top: min(77.2%, calc(84% - 30px - env(safe-area-inset-bottom, 0px))); width: 65.6%; pointer-events: none;
+  animation: splashF68 1.5s ease-out .3s both; }
+.splash-f68 img { display: block; width: 100%; height: auto; max-width: none; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .75)); }
 .splash-title { position: absolute; left: 0; right: 0; top: 85.4%; top: min(85.4%, calc(100% - 7.8cqh - 30px - env(safe-area-inset-bottom, 0px))); display: flex; flex-direction: column; align-items: center; text-align: center; pointer-events: none;
   font-family: Cinzel, "Trajan Pro", "Cormorant Garamond", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif; font-weight: 600; text-transform: uppercase; line-height: 1.05; white-space: nowrap; }
 .splash-l1 { font-size: min(3.2vh, 7.4vw); font-size: min(3.2cqh, 7.4vw); letter-spacing: .14em; padding-left: .14em; }
@@ -926,18 +930,30 @@ body.layout-compact .drawer-nav button { padding: 9px 12px; font-size: 14px; }
 @media (max-height: 520px) { .splash-skip { left: auto; right: calc(16px + env(safe-area-inset-right, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); bottom: auto; text-align: right; } }
 @media (min-width: 700px) {
   .splash-stage { width: 100vw; aspect-ratio: auto; }
-  .splash-stage picture { -webkit-mask-image: none; mask-image: none; }
+  .splash-stage picture:not(.splash-f68) { -webkit-mask-image: none; mask-image: none; }
   .splash-title { top: calc(100cqh - 27cqw); }
+  .splash-f68 { top: calc(100cqh - 40.85cqw); }
+}
+/* 2.14.9: laptops, desktops and landscape tablets: a landscape cover (2400 x 1080, bull & bear centred at 14-58% of the height) fills the
+   screen; lettering and title are centred under it and sized to the screen height */
+@media (min-width: 700px) and (min-aspect-ratio: 1/1) {
+  .splash-cover { object-position: 50% 40%; transform-origin: 50% 36%; }
+  .splash-f68 { top: 63.5%; width: 51vh; width: min(51cqh, 84cqw); }
+  .splash-title { top: 75%; }
+  .splash-l1 { font-size: 4.4vh; font-size: min(4.4cqh, 6.4cqw); }
+  .splash-l2 { font-size: 3vh; font-size: min(3cqh, 4.4cqw); }
+  .splash-rule { width: 30cqh; margin: 1.2cqh 0; }
 }
 @keyframes splashCover { from { opacity: 0; transform: scale(1.06); filter: brightness(.6); } 14% { opacity: 1; } to { opacity: 1; transform: scale(1); filter: none; } }
 @keyframes splashLetter { from { opacity: 0; transform: translateY(.55em); filter: blur(3px); } to { opacity: 1; transform: none; filter: drop-shadow(0 1px 0 rgba(0, 0, 0, .85)) drop-shadow(0 -1px 0 rgba(255, 236, 180, .18)); } }
 @keyframes splashShimmer { 0% { background-position: 160% 0, 0 0; } 55%, 100% { background-position: -60% 0, 0 0; } }
+@keyframes splashF68 { from { opacity: 0; filter: brightness(.5); } to { opacity: 1; filter: none; } }
 @keyframes splashRule { to { transform: none; opacity: 1; } }
 @keyframes splashFade { to { opacity: 1; } }
 /* safety net: if the app script fails, the splash still goes away on its own */
 @keyframes splashAuto { to { opacity: 0; visibility: hidden; pointer-events: none; } }
 @media (prefers-reduced-motion: reduce) {
-  .splash-cover, .splash-title .cw > span, .splash-rule, .splash-skip { animation: none; opacity: 1; transform: none; }
+  .splash-cover, .splash-f68, .splash-title .cw > span, .splash-rule, .splash-skip { animation: none; opacity: 1; transform: none; }
   .splash-title .cw > span { background-position: 160% 0, 0 0; }
 }
 

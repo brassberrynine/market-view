@@ -33,8 +33,9 @@
  * 2.14.6: Sovereign Gold Bonds and bonds as their own asset classes (screens, forms, detection from demat holdings).
  * 2.14.8: holdings import reads files by content (xlsx / xls / CSV / UTF-16 text), fuzzy headers; title lower on the cover.
  * 2.14.7: statement import captures purchase date, identifiers and P&L; realised P&L report; responsive full-screen cover.
+ * 2.14.9: start screen: FACTOR 68 lettering as its own image (img/factor68.*), lettering-free portrait cover, landscape cover for wide screens (all .webp precached).
  * Bump VERSION whenever any shell file changes so clients pick up the new build. */
-var VERSION = 'mv-web-v2.14.8';
+var VERSION = 'mv-web-v2.14.9';
 var SHELL = [
   './', 'index.html', 'manifest.webmanifest',
   'css/app.css', 'css/themes2.css', 'js/market.js',
@@ -50,7 +51,7 @@ var SHELL = [
   'lib/xlsx.full.min.js', 'lib/pdf.min.js', 'lib/pdf.worker.min.js',
   'lib/jspdf.umd.min.js', 'lib/jspdf.plugin.autotable.min.js', 'lib/pdf-fonts.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-192.png', 'icons/maskable-512.png',
-  'icons/apple-touch-icon.png', 'icons/favicon-32.png', 'img/market-hero.svg', 'img/cover-bull-bear.webp'
+  'icons/apple-touch-icon.png', 'icons/favicon-32.png', 'img/market-hero.svg', 'img/cover-bull-bear-2.webp', 'img/cover-bull-bear-wide.webp', 'img/factor68.webp'
 ];
 
 self.addEventListener('install', function (e) {

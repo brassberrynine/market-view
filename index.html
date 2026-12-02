@@ -29,7 +29,8 @@
   } catch (e) {}
 })();
 </script>
-<link rel="preload" as="image" href="img/cover-bull-bear.webp" type="image/webp">
+<link rel="preload" as="image" href="img/cover-bull-bear-2.webp" type="image/webp" media="not all and (min-width: 700px) and (min-aspect-ratio: 1/1)">
+<link rel="preload" as="image" href="img/cover-bull-bear-wide.webp" type="image/webp" media="(min-width: 700px) and (min-aspect-ratio: 1/1)">
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/themes2.css">
 <script>
@@ -68,11 +69,17 @@
 </head>
 <body>
 <div id="splash" class="splash" aria-hidden="true">
-  <!-- 2.14.4: full-screen bull & bear cover; the title sits in the dark band under "FACTOR 68" (image y ~1190-1300 of 1376) -->
+  <!-- 2.14.4: full-screen bull & bear cover. 2.14.9: the "FACTOR 68" lettering is its own image (placed by css/app.css), and wide screens get a landscape cover -->
   <div class="splash-stage">
     <picture>
-      <source srcset="img/cover-bull-bear.webp" type="image/webp">
-      <img class="splash-cover" src="img/cover-bull-bear.jpg" alt="" width="768" height="1376" decoding="async" fetchpriority="high">
+      <source media="(min-width: 700px) and (min-aspect-ratio: 1/1)" srcset="img/cover-bull-bear-wide.webp" type="image/webp">
+      <source media="(min-width: 700px) and (min-aspect-ratio: 1/1)" srcset="img/cover-bull-bear-wide.jpg">
+      <source srcset="img/cover-bull-bear-2.webp" type="image/webp">
+      <img class="splash-cover" src="img/cover-bull-bear-2.jpg" alt="" width="768" height="1376" decoding="async" fetchpriority="high">
+    </picture>
+    <picture class="splash-f68">
+      <source srcset="img/factor68.webp" type="image/webp">
+      <img src="img/factor68.png" alt="" width="504" height="71" decoding="async">
     </picture>
     <div class="splash-title" aria-label="Dugar Family Portfolio">
       <div class="splash-l1"><span class="cw"><span style="--i:0">D</span><span style="--i:1">u</span><span style="--i:2">g</span><span style="--i:3">a</span><span style="--i:4">r</span></span> <span class="cw"><span style="--i:5">F</span><span style="--i:6">a</span><span style="--i:7">m</span><span style="--i:8">i</span><span style="--i:9">l</span><span style="--i:10">y</span></span></div>

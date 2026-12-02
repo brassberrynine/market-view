@@ -1,10 +1,17 @@
 {
-  "version": "2.14.8",
+  "version": "2.14.9",
   "notes": [
-    "Holdings import now reads a file by what is inside it, not its name: Excel (xlsx / xlsm / ods), real Excel 97-2003 .xls, Excel HTML tables, and CSV / TSV / text in UTF-8 (with or without BOM), UTF-16 LE / BE or Windows-1252. ICICI Direct's \"Eqportfolio.xls\" (really a CSV) and exports with every line wrapped in quotes now import every row. Headers such as \"Avg.Price \", \"Realized Profit / Loss\", CMP or P&L are matched loosely; % change and day P&L columns are skipped. Rows whose own numbers agree (qty x avg = invested) stay ticked even when the code is not listed online (e.g. LTP 0 shares), and a symbol starting with NET is no longer taken for a Net total row. The review sheet shows how the file was read.",
-    "The startup title \"Dugar Family Portfolio\" sits a little lower, just under the cover's lettering, and keeps clear of the phone's home-indicator area."
+    "Start screen: the \"FACTOR 68\" lettering sits a little higher, leaving more room above \"Dugar Family Portfolio\" (the title stays where 2.14.8 put it).",
+    "On laptops, desktops and tablets held sideways the start screen is now truly full screen: a wide version of the bull & bear picture fills the whole screen, with the picture, FACTOR 68 and \"Dugar Family Portfolio\" centred and sized for the larger screen. Phones keep their layout."
   ],
   "history": [
+    {
+      "version": "2.14.9",
+      "notes": [
+        "Start screen: the \"FACTOR 68\" lettering sits a little higher, leaving more room above \"Dugar Family Portfolio\" (the title stays where 2.14.8 put it).",
+        "On laptops, desktops and tablets held sideways the start screen is now truly full screen: a wide version of the bull & bear picture fills the whole screen, with the picture, FACTOR 68 and \"Dugar Family Portfolio\" centred and sized for the larger screen. Phones keep their layout."
+      ]
+    },
     {
       "version": "2.14.8",
       "notes": [
