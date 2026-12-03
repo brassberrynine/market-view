@@ -1899,7 +1899,9 @@
       if (!m.id) m.id = uid();
       if (!m.kind) m.kind = folderKindGuess(m.name);
       if (m.broker === undefined) m.broker = folderBrokerGuess(m.name);
-      if (m.personId && byId[m.personId]) return;
+      if (m.personId && byId[m.personId]) { delete m.unassigned; return; }
+      // 2.19.4: a sub-folder whose main name was deleted with 'keep holdings, not under a name' stays without one
+      if (m.unassigned) { m.personId = ''; return; }
       var base = personNameGuess(m.name) || m.name || 'Me';
       var k = normKey(base), p = byKey[k];
       if (!p) {
@@ -1923,6 +1925,9 @@
     if (s.settings.dataStyle !== 'heat' && s.settings.dataStyle !== 'column') s.settings.dataStyle = 'heat';
     s.members.forEach(function (m) { if (m.fromName === undefined) { var p = byId[m.personId]; m.fromName = p ? p.name : ''; } });
     s.persons.forEach(function (p) { if (!Array.isArray(p.aliases)) p.aliases = []; });
+    // 2.19.4: duplicate groups the user chose to keep (signatures of sorted holding ids, see js/datacheck.js)
+    if (!Array.isArray(s.dupOk)) s.dupOk = [];
+    s.dupOk = s.dupOk.filter(function (x, i, a) { return typeof x === 'string' && x && a.indexOf(x) === i; });
     migrateDemat(s); // 2.11.0
     // 2.14.6 (one-time): demat SGBs / bonds saved as stocks and Other > Gold holdings named like an SGB move to the new
     // SGB / Bonds classes. Nothing is deleted; the app keeps a safety copy and offers Undo (debtFrom on each holding).

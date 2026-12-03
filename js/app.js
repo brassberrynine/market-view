@@ -6,7 +6,7 @@
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
   var STATE_KEY = 'fp_state_v1', CACHE_KEY = 'fp_cache_v1';
-  var APP_VERSION = '2.19.3';
+  var APP_VERSION = '2.19.4';
   var APP_NAME = 'Dugar MarketView', APP_FAMILY = 'Dugar Family';
   var Bridge = window.AndroidBridge || null;
   // Web build: no native bridge, so HTTP goes through js/net.js (CORS relays, queue, cache)
@@ -4778,7 +4778,7 @@
         i < S.persons.length - 1 ? { label: '↓ Move down in the list', value: 'down' } : null,
         { label: '🩺 Check accounts', value: 'check' },
         { label: '⚙ Edit details (type, colour)', value: 'edit' },
-        { label: '🗑 Delete profile…', sub: 'Move its holdings elsewhere or delete everything · Undo available', value: 'del' }
+        { label: '🗑 Delete name…', sub: 'Move its holdings to another name, keep them not under a name, or delete them · Undo available', value: 'del' }
       ].filter(Boolean), function (a) {
         if (a === 'rn') renamePerson(id);
         else if (a === 'add') addSubFolderQuick(id);
@@ -4801,7 +4801,8 @@
         nh ? { label: '⇄ Move holdings to another sub-folder…', sub: 'Pick one or many', value: 'mh' } : null,
         srcs.length > 1 ? { label: '✂ Split by broker', sub: srcs.map(brokerShort).join(', '), value: 'sp' } : null,
         { label: '⚙ Edit folder (type, colour)', value: 'edit' },
-        { label: '🗑 Delete sub-folder…', sub: nh ? nh + ' holdings: move them or delete' : 'Empty', value: 'del' }
+        { label: '🗑 Delete sub-folder…', sub: nh ? nh + ' holdings: move them or delete' : 'Empty', value: 'del' },
+        pp ? { label: '🗑 Delete main name ' + pp.name + '…', sub: 'Move its holdings to another name, keep them not under a name, or delete them', value: 'delp' } : null
       ].filter(Boolean), function (a) {
         if (a === 'rn') editSubFolder(id);
         else if (a === 'mv') moveFolderFlow(id);
@@ -4809,6 +4810,7 @@
         else if (a === 'mh') moveHoldingsFlow(id);
         else if (a === 'sp') splitFlow(id);
         else if (a === 'del') deleteFolderFlow(id);
+        else if (a === 'delp') deleteProfileFlow(pp.id);
         else memberForm(m);
       });
     }
@@ -8658,7 +8660,7 @@
     if (!m.fromName && src) m.fromName = src.name;
     if (src && C.personKey(m.name) === C.personKey(src.name)) m.name = src.name + (m.broker ? ' · ' + brokerShort(m.broker) : '');
     uniqueFolderName(m, dstPid, src ? src.name : '');
-    m.personId = dstPid;
+    m.personId = dstPid; delete m.unassigned; // 2.19.4
     if (memberFilter === mid) personFilter = '';
   }
   function opRemovePerson(pid, aliasTo) {
@@ -8674,6 +8676,12 @@
       fs.forEach(function (m) { opMoveFolder(m.id, dstPid); });
       opRemovePerson(pid, dstPid);
       return moveDocs(pid, dstPid, rec);
+    }
+    if (mode === 'loose') { // 2.19.4: keep sub-folders and holdings, not under a name (Check accounts › Assign later)
+      fs.forEach(function (m) { if (!m.fromName && p) m.fromName = p.name; m.personId = ''; m.unassigned = true; });
+      if (ids.indexOf(memberFilter) >= 0) memberFilter = '';
+      opRemovePerson(pid);
+      return trashDocs(pid, rec);
     }
     S.holdings = S.holdings.filter(function (h) { return ids.indexOf(h.memberId) < 0; });
     S.members = S.members.filter(function (m) { return ids.indexOf(m.id) < 0; });
@@ -8781,6 +8789,10 @@
     });
     out.issues += out.orphanHoldings.length ? 1 : 0;
     out.issues += out.orphanFolders.length;
+    // 2.19.4: duplicate holdings (same person, holding and broker) and stray single-word names
+    out.dups = window.DataCheck ? DataCheck.findDuplicates(S, { canon: C.brokerCanon, ok: S.dupOk || [] }) : [];
+    out.strays = window.DataCheck ? DataCheck.strayNames(S.persons || []) : [];
+    out.issues += out.dups.length + out.strays.length;
     return out;
   }
   function issueCount() { try { return accountsAudit(false).issues; } catch (e) { return 0; } }
@@ -8889,26 +8901,38 @@
   }
 
   // ---- UI: delete profile / sub-folder ----
-  function deleteProfileFlow(pid) {
+  // 2.19.4: "Delete name": move the holdings to another name, keep them not under a name, or delete them. Confirm + Undo.
+  function deleteProfileFlow(pid, suggestDst) {
     var p = person(pid); if (!p) return;
     var fs = personFolders(pid), ids = fs.map(function (m) { return m.id; });
     var nh = S.holdings.filter(function (h) { return ids.indexOf(h.memberId) >= 0; }).length;
     var others = (S.persons || []).filter(function (o) { return o.id !== pid; });
-    var mode = others.length && (fs.length || nh) ? 'move' : 'all';
-    openSheet('Delete profile · ' + p.name, function (body) {
+    if (!suggestDst) { var st = window.DataCheck ? DataCheck.strayNames(S.persons).filter(function (r) { return r.id === pid; })[0] : null; if (st && st.like.length) suggestDst = st.like[0].id; }
+    var mode = others.length && (fs.length || nh) ? 'move' : (fs.length || nh ? 'loose' : 'all');
+    var dstSel = suggestDst || '';
+    openSheet('Delete name · ' + p.name, function (body) {
       function draw(nd) {
         var x = '<div class="card soft"><b>' + esc(p.name) + '</b><div class="hint">' + fs.length + ' sub-folder' + (fs.length === 1 ? '' : 's') + ' · ' + nh + ' holding' + (nh === 1 ? '' : 's') + ' · ' + C.fmtINR(C.summarize(S, ctx(), { memberIds: ids }).value, 0) + ' · <span id="dp_docs">' + (nd === undefined ? '…' : nd) + '</span> document(s)</div></div>';
-        if (others.length) x += '<label class="radio-card' + (mode === 'move' ? ' on' : '') + '"><input type="radio" name="dp_m" value="move"' + (mode === 'move' ? ' checked' : '') + '> <span class="grow"><b>Move its sub-folders, holdings and documents to</b>' + personSelectHtml('dp_dst', pid, '') + '<small>They become sub-folders there. Future statements with the old name still land in them.</small></span></label>';
-        x += '<label class="radio-card danger' + (mode === 'all' ? ' on' : '') + '"><input type="radio" name="dp_m" value="all"' + (mode === 'all' ? ' checked' : '') + '> <span class="grow"><b>Delete everything</b><small>Sub-folders, holdings, profile details and documents.</small></span></label>';
+        x += '<p class="hint">What should happen to ' + esc(p.name) + '\'s holdings?</p>';
+        if (others.length) x += '<label class="radio-card' + (mode === 'move' ? ' on' : '') + '"><input type="radio" name="dp_m" value="move"' + (mode === 'move' ? ' checked' : '') + '> <span class="grow"><b>Move them to another name</b>' + personSelectHtml('dp_dst', pid, dstSel) + '<small>Sub-folders, holdings and documents move there. Future statements with the old name still land in them.</small></span></label>';
+        if (fs.length || nh) x += '<label class="radio-card' + (mode === 'loose' ? ' on' : '') + '"><input type="radio" name="dp_m" value="loose"' + (mode === 'loose' ? ' checked' : '') + '> <span class="grow"><b>Keep them, not under a name</b><small>Holdings stay (still counted in Whole family) and show as "Not under a name" in Check accounts, where you can assign them later. Documents of this name go to the bin (Undo brings them back).</small></span></label>';
+        x += '<label class="radio-card danger' + (mode === 'all' ? ' on' : '') + '"><input type="radio" name="dp_m" value="all"' + (mode === 'all' ? ' checked' : '') + '> <span class="grow"><b>Delete the holdings too</b><small>Sub-folders, holdings, profile details and documents.</small></span></label>';
         x += '<p class="hint">A copy is kept first: tap Undo right after, or Menu › Manage profiles › Undo last change.</p>';
         x += '<div class="row gap"><button class="btn ghost grow" id="dp_cancel" type="button">Cancel</button><button class="btn danger grow" id="dp_go" type="button">Delete ' + esc(p.name) + '</button></div>';
         body.innerHTML = x;
-        $$('[name=dp_m]', body).forEach(function (r) { r.onchange = function () { mode = r.value; var d = $('#dp_dst', body), v = d && d.value; draw(nd); if (v && $('#dp_dst', body)) $('#dp_dst', body).value = v; }; });
+        var dd = $('#dp_dst', body); if (dd) dd.onchange = function () { dstSel = dd.value; };
+        $$('[name=dp_m]', body).forEach(function (r) { r.onchange = function () { mode = r.value; var d = $('#dp_dst', body); if (d) dstSel = d.value; draw(nd); }; });
         $('#dp_cancel', body).onclick = function () { closeTop(); };
         $('#dp_go', body).onclick = function () {
           var dst = mode === 'move' && $('#dp_dst', body) ? $('#dp_dst', body).value : '';
-          var run = function () { closeTop(); doChange('Delete profile ' + p.name, function (rec) { return opDeleteProfile(pid, mode, dst, rec); }, mode === 'move' ? p.name + ' moved under ' + person(dst).name : p.name + ' deleted'); };
-          if (mode === 'all') confirmBox('Delete ' + p.name + ' with ' + nh + ' holdings and all documents?', run); else run();
+          if (mode === 'move' && !person(dst)) return toast('Pick the name to move them to');
+          var msg = mode === 'move' ? 'Delete the name ' + p.name + ' and move its ' + nh + ' holding' + (nh === 1 ? '' : 's') + ' to ' + person(dst).name + '?'
+            : mode === 'loose' ? 'Delete the name ' + p.name + ' and keep its ' + nh + ' holding' + (nh === 1 ? '' : 's') + ' not under a name?'
+              : 'Delete ' + p.name + ' with ' + nh + ' holding' + (nh === 1 ? '' : 's') + ' and all documents?';
+          confirmBox(msg, function () {
+            closeTop();
+            doChange('Delete name ' + p.name, function (rec) { return opDeleteProfile(pid, mode, dst, rec); }, mode === 'move' ? p.name + ' deleted · holdings moved to ' + person(dst).name : mode === 'loose' ? p.name + ' deleted · holdings kept, not under a name' : p.name + ' deleted');
+          });
         };
       }
       draw();
@@ -9010,6 +9034,64 @@
     });
   }
 
+  // ---- 2.19.4: duplicate holdings card (Check accounts) ----
+  function dupName(h) { return h.type === 'stock' ? C.stockLabel(h) : (h.name || h.symbol || h.schemeCode || 'Holding'); }
+  function dupQtyText(h) {
+    if (h.type === 'mf') return C.fmtNum(+h.units || 0, 3) + ' units · invested ' + C.fmtINR(+h.invested || 0, 0);
+    var q = +h.qty || 0, a = +h.avgPrice || 0;
+    return C.fmtNum(q, q % 1 ? 3 : 0) + ' × avg ' + C.fmtINR(a, 2) + (h.position === 'short' ? ' · short' : '');
+  }
+  function dupCardHtml(groups) {
+    var rows = {}; C.summarize(S, ctx(), {}).rows.forEach(function (r) { rows[r.id] = r; });
+    var x = '<div class="card ac-warn dc-dups"><h3>🧬 Possible duplicate entries <span class="badge warn">' + groups.length + '</span></h3><p class="hint">The same holding entered more than once for the same name and broker. Choose for each: <b>Merge</b> (quantities added, weighted average cost, earliest buy date kept), <b>Keep both</b> (if they really are separate), or delete one entry. Nothing changes until you confirm, and Undo is available.</p>';
+    groups.forEach(function (g, gi) {
+      var p = person(g.personId), h0 = g.holdings[0];
+      x += '<div class="dc-g"><div class="dc-gh"><b class="grow">' + esc(dupName(h0)) + '</b><small>' + esc(p ? p.name : 'Not under a name') + (g.broker ? ' · ' + esc(brokerShort(g.broker) || g.broker) : ' · no broker') + ' · ' + g.holdings.length + ' entries</small></div>';
+      g.holdings.forEach(function (h) {
+        var m = member(h.memberId), r = rows[h.id];
+        x += '<div class="ac-h dc-row"><span class="grow"><b>' + esc(dupQtyText(h)) + '</b><small>' + esc(m ? folderPath(m) : 'no folder') + (h.folio ? ' · folio ' + esc(h.folio) : '') + ' · bought ' + (h.buyDate ? esc(C.fmtDate(h.buyDate)) : '—') + (h.source ? ' · ' + esc(h.source) : '') + '</small></span><span class="num">' + (r ? C.fmtShort(r.value) : '—') + '</span><button type="button" class="btn sm ghost danger-t" data-dcone="' + gi + '|' + esc(h.id) + '">Delete this</button></div>';
+      });
+      x += '<div class="row gap dc-act"><button type="button" class="btn sm" data-dcmerge="' + gi + '">⇉ Merge</button><button type="button" class="btn sm ghost" data-dckeep="' + gi + '">Keep both</button></div></div>';
+    });
+    return x + '</div>';
+  }
+  function opMergeHoldings(ids) {
+    var hs = ids.map(function (id) { return S.holdings.filter(function (h) { return h.id === id; })[0]; }).filter(Boolean);
+    var plan = DataCheck.mergeHoldings(hs); if (!plan) return null;
+    Object.assign(plan.keep, plan.fields);
+    S.holdings = S.holdings.filter(function (h) { return plan.removeIds.indexOf(h.id) < 0; });
+    return plan;
+  }
+  function bindDupCard(body, groups) {
+    $$('[data-dcmerge]', body).forEach(function (b) {
+      b.onclick = function () {
+        var g = groups[+b.getAttribute('data-dcmerge')]; if (!g) return;
+        var plan = DataCheck.mergeHoldings(g.holdings); if (!plan) return;
+        var f = plan.fields, h = plan.keep, nm = dupName(h);
+        var what = h.type === 'mf' ? C.fmtNum(f.units !== undefined ? f.units : +h.units, 3) + ' units, invested ' + C.fmtINR(f.invested !== undefined ? f.invested : +h.invested, 0)
+          : C.fmtNum(f.qty !== undefined ? f.qty : +h.qty, 3).replace(/\.000$/, '') + ' at average ' + C.fmtINR(f.avgPrice !== undefined ? f.avgPrice : +h.avgPrice, 2);
+        confirmBox('Merge ' + g.holdings.length + ' entries of ' + nm + ' into one: ' + what + (f.buyDate || h.buyDate ? ', bought ' + C.fmtDate(f.buyDate || h.buyDate) : '') + '? It stays in ' + (member(h.memberId) ? folderPath(member(h.memberId)) : 'its folder') + '.', function () {
+          doChange('Merge ' + nm, function () { opMergeHoldings(g.ids); }, nm + ' merged into one entry');
+        });
+      };
+    });
+    $$('[data-dckeep]', body).forEach(function (b) {
+      b.onclick = function () {
+        var g = groups[+b.getAttribute('data-dckeep')]; if (!g) return;
+        doChange('Keep both · ' + dupName(g.holdings[0]), function () { if (!Array.isArray(S.dupOk)) S.dupOk = []; if (S.dupOk.indexOf(g.sig) < 0) S.dupOk.push(g.sig); }, 'Kept as separate entries');
+      };
+    });
+    $$('[data-dcone]', body).forEach(function (b) {
+      b.onclick = function () {
+        var v = b.getAttribute('data-dcone').split('|'), g = groups[+v[0]]; if (!g) return;
+        var h = g.holdings.filter(function (x) { return x.id === v[1]; })[0]; if (!h) return;
+        confirmBox('Delete this entry of ' + dupName(h) + ' (' + dupQtyText(h) + ')? The other ' + (g.holdings.length - 1 === 1 ? 'entry stays' : (g.holdings.length - 1) + ' entries stay') + '.', function () {
+          doChange('Delete duplicate ' + dupName(h), function () { S.holdings = S.holdings.filter(function (x) { return x.id !== h.id; }); }, 'Duplicate entry deleted');
+        });
+      };
+    });
+  }
+
   // ---- Accounts check screen ----
   function openAccountsCheck(focusPid) {
     var onlyIssues = false, firstPid = focusPid || '';
@@ -9024,6 +9106,9 @@
             ov.rows.slice(0, 12).map(function (r) { return '<div class="ac-h"><span class="grow"><b>' + esc(r.type === 'stock' ? C.stockLabel(r.h) : r.name) + '</b><small>' + esc(C.CLASS_LABEL[r.cls] || r.cls) + (r.h.source ? ' · ' + esc(r.h.source) : '') + '</small></span><span class="num">' + C.fmtShort(r.value) + '</span><button type="button" class="btn sm ghost" data-orph1="' + esc(r.id) + '">Move</button></div>'; }).join('') +
             '<button type="button" class="btn sm block mt" id="ac_orph">Reassign all ' + A0.orphanHoldings.length + ' to a sub-folder…</button></div>';
         }
+        if (A0.dups.length) x += dupCardHtml(A0.dups);
+        if (A0.strays.length) x += '<div class="card ac-warn"><h3>👤 Names that look like part of another name <span class="badge warn">' + A0.strays.length + '</span></h3><p class="hint">Single-word names that are also a word of a fuller name, usually a stray duplicate. Move it under the full name, or delete it (you choose what happens to its holdings).</p>' +
+          A0.strays.map(function (r) { var fs2 = personFolders(r.id), ids2 = fs2.map(function (m) { return m.id; }), n2 = S.holdings.filter(function (h) { return ids2.indexOf(h.memberId) >= 0; }).length; return '<div class="ac-h dc-stray"><span class="grow"><b>' + esc(r.name) + '</b><small>looks like ' + r.like.map(function (l) { return esc(l.name); }).join(' / ') + ' · ' + fs2.length + ' sub-folder' + (fs2.length === 1 ? '' : 's') + ' · ' + n2 + ' holding' + (n2 === 1 ? '' : 's') + '</small></span><button type="button" class="btn sm" data-dcunder="' + esc(r.id) + '|' + esc(r.like[0].id) + '">Move under ' + esc(r.like[0].name) + '</button><button type="button" class="btn sm ghost danger-t" data-dcdel="' + esc(r.id) + '|' + esc(r.like[0].id) + '">🗑 Delete name…</button></div>'; }).join('') + '</div>';
         if (A0.orphanFolders.length) x += '<div class="card ac-warn"><h3>⚠ Sub-folders without a main name</h3>' + A0.orphanFolders.map(function (m) { return '<div class="ac-h"><span class="grow"><b>' + esc(m.name) + '</b></span><button type="button" class="btn sm ghost" data-acmove="' + esc(m.id) + '">Assign…</button></div>'; }).join('') + '</div>';
         var list = A0.persons.slice();
         if (firstPid) list.sort(function (a, b) { return (b.p.id === firstPid) - (a.p.id === firstPid); });
@@ -9081,6 +9166,9 @@
           if (v[0] === 'p') { var q = person(v[1]); doChange('Move ' + q.name + ' under ' + person(v[2]).name, function (rec) { return mergePersonInto(v[1], v[2], rec.docs); }, q.name + ' is now under ' + person(v[2]).name); }
           else { var m = member(v[1]), from = m.personId; doChange('Move ' + m.name, function () { opMoveFolder(v[1], v[2]); }, 'Moved under ' + person(v[2]).name); afterFolderLeft(from, v[2]); }
         });
+        on('[data-dcdel]', function (b) { var v = b.getAttribute('data-dcdel').split('|'); deleteProfileFlow(v[0], v[1]); });
+        on('[data-dcunder]', function (b) { var v = b.getAttribute('data-dcunder').split('|'), q = person(v[0]), d = person(v[1]); if (!q || !d) return; confirmBox('Move ' + q.name + ' (its sub-folders and holdings) under ' + d.name + '? The name ' + q.name + ' is removed.', function () { doChange('Move ' + q.name + ' under ' + d.name, function (rec) { return mergePersonInto(v[0], v[1], rec.docs); }, q.name + ' is now under ' + d.name); }); });
+        bindDupCard(body, A0.dups);
         if (focusPid) { var el = $('#ac_p_' + focusPid, body); focusPid = ''; if (el && el.scrollIntoView) setTimeout(function () { try { el.scrollIntoView({ block: 'start' }); } catch (e) { } }, 30); }
       }
       entry.refresh = draw; draw();
