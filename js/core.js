@@ -9,6 +9,8 @@
   function isHoliday(key) { var h = HOL(); return !!(h && h.isHoliday(key)); }
   function setExtraHolidays(list) { var h = HOL(); return h ? h.setExtra(list) : []; }
   function MFC() { if (root && root.MfCodes) return root.MfCodes; try { return typeof require === 'function' ? require('./mfcodes.js') : null; } catch (e) { return null; } }
+  // 2.19.5: collapsible folder groups (js/foldtree.js), loaded before core in the browser
+  function FT() { if (root && root.FoldTree) return root.FoldTree; try { return typeof require === 'function' ? require('./foldtree.js') : null; } catch (e) { return null; } }
   function fixMf(list) { var m = MFC(); if (m) m.fixDrafts(list, MF_MAP); return list; }
   var MF_MAP = {};
   function setMfMap(m) { MF_MAP = m || {}; }
@@ -1928,6 +1930,8 @@
     // 2.19.4: duplicate groups the user chose to keep (signatures of sorted holding ids, see js/datacheck.js)
     if (!Array.isArray(s.dupOk)) s.dupOk = [];
     s.dupOk = s.dupOk.filter(function (x, i, a) { return typeof x === 'string' && x && a.indexOf(x) === i; });
+    // 2.19.5: open / closed folder groups in holdings lists (only open ones stored; missing = all collapsed)
+    var ft = FT(); s.settings.foldOpen = ft ? ft.clean(s.settings.foldOpen) : (s.settings.foldOpen && typeof s.settings.foldOpen === 'object' && !Array.isArray(s.settings.foldOpen) ? s.settings.foldOpen : {});
     migrateDemat(s); // 2.11.0
     // 2.14.6 (one-time): demat SGBs / bonds saved as stocks and Other > Gold holdings named like an SGB move to the new
     // SGB / Bonds classes. Nothing is deleted; the app keeps a safety copy and offers Undo (debtFrom on each holding).

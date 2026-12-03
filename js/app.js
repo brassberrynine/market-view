@@ -6,7 +6,7 @@
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
   var STATE_KEY = 'fp_state_v1', CACHE_KEY = 'fp_cache_v1';
-  var APP_VERSION = '2.19.4';
+  var APP_VERSION = '2.19.5';
   var APP_NAME = 'Dugar MarketView', APP_FAMILY = 'Dugar Family';
   var Bridge = window.AndroidBridge || null;
   // Web build: no native bridge, so HTTP goes through js/net.js (CORS relays, queue, cache)
@@ -2382,9 +2382,10 @@
     rows.forEach(function (r) { inv += r.invested; val += r.value; pnl += r.pnl; day += r.dayChange; });
     var h = (opts.top || '') + '<div class="toolbar"><input class="search" id="hq" placeholder="Search ' + (lock === 'stock' ? 'stocks' : (lock === 'mf' ? 'mutual funds' : 'holdings')) + '" value="' + esc(holdFilter.q) + '">';
     h += '<button class="btn ghost sm" id="sortBtn">⇅ ' + esc((SORTS.filter(function (s) { return s[0] === S.settings.sort; })[0] || SORTS[0])[1]) + (S.settings.sortDir === 'asc' ? ' ↑' : ' ↓') + '</button></div>';
-    holdView = S.settings.holdView === 'combined' ? 'combined' : 'list';
+    holdView = S.settings.holdView === 'combined' ? 'combined' : (S.settings.holdView === 'folders' ? 'folders' : 'list');
     var comb = holdView === 'combined';
-    h += '<div class="seg hv-seg"><button type="button" data-hv="list" class="' + (comb ? '' : 'on') + '">☰ List</button><button type="button" data-hv="combined" class="' + (comb ? 'on' : '') + '">⧉ Combined by stock</button></div>';
+    var foldersOn = holdView === 'folders';
+    h += '<div class="seg hv-seg"><button type="button" data-hv="list" class="' + (holdView === 'list' ? 'on' : '') + '">☰ List</button><button type="button" data-hv="folders" class="' + (foldersOn ? 'on' : '') + '">📁 Folders</button><button type="button" data-hv="combined" class="' + (comb ? 'on' : '') + '">⧉ Combined</button></div>';
     var chips = comb ? [['all', 'All'], ['stock', 'Stocks'], ['mf', 'Mutual funds']] : [['all', 'All'], ['stock', 'Stocks'], ['mf', 'Mutual funds'], ['fd', 'FDs']].concat(['sgb', 'bond'].filter(function (k) { return debtShown(k); }).map(function (k) { return [k, k === 'sgb' ? 'SGBs' : 'Bonds']; })).concat([['others', 'Others'], ['dead', '🗃 Unlisted/zero']]);
     if (comb && holdFilter.cls !== 'all' && holdFilter.cls !== 'stock' && holdFilter.cls !== 'mf') holdFilter.cls = 'all';
     if (lock === 'stock') chips = [['all', 'All caps']].concat(['large', 'mid', 'small', 'micro', 'etf', 'none'].map(function (k) { return [k, C.CAP_LABEL[k].replace(' / index fund', '')]; }));
@@ -2402,23 +2403,10 @@
     else h += '<div class="sum-strip"><div><span class="muted">Value</span><b>' + C.fmtShort(val) + '</b></div><div><span class="muted">Invested</span><b>' + C.fmtShort(inv) + '</b></div><div><span class="muted">P&amp;L</span><b class="' + cls(pnl) + '">' + sgn(pnl, C.fmtShort) + '</b></div><div><span class="muted">' + dayWord() + '</span><b class="' + cls(day) + '">' + sgn(day, C.fmtShort) + '</b></div></div>';
     if (comb) { }
     else if (!rows.length) h += '<div class="card empty"><div class="em">📭</div>' + (S.holdings.length ? 'No holdings match these filters.' : 'No holdings yet. Tap + to add one, or use Import.') + '</div>';
+    else if (foldersOn || S.settings.sort === 'member') h += foldTreeHtml(rows);
     else {
       if (isWide()) {
-        h += '<div class="card wide">' + tableHtml('hold', [
-          { k: 'name', label: 'Holding', v: function (r) { return r.name.toLowerCase(); }, td: function (r) { return '<td class="nm"><b>' + esc(r.type === 'stock' ? C.stockLabel(r.h) : r.name) + '</b>' + (r.type === 'stock' && r.h.position === 'short' ? ' <span class="badge short">SHORT</span>' : '') + (r.type === 'stock' ? priceTag(r.m.priceSource) : '') + '<small>' + esc(r.type === 'stock' ? r.name : (C.CLASS_LABEL[r.cls] || '')) + '</small></td>'; } },
-          { k: 'cap', label: 'Cap', v: function (r) { return r.type === 'stock' ? C.CAP_ORDER.indexOf(capOfH(r.h)) : 99; }, td: function (r) { return '<td>' + (r.type === 'stock' ? capBadge(r.h) : '<span class="muted">—</span>') + '</td>'; } },
-          { k: 'member', label: 'Folder', v: function (r) { return r.member; }, td: function (r) { var src = r.type === 'mf' ? (mfPlatformOf(r.h) ? 'via ' + mfPlatformOf(r.h) : '') : (r.h.source && r.h.source !== 'Manual' ? r.h.source : ''); return '<td class="pf">' + memberDot(r.memberId) + esc(r.member) + (src ? '<small>' + esc(src) + '</small>' : '') + '</td>'; } },
-          { k: 'qty', label: 'Qty', num: 1, v: function (r) { return +(r.h.qty || r.h.units) || 0; }, td: function (r) { return '<td class="num">' + C.fmtNum(r.h.qty || r.h.units, 3) + '</td>'; } },
-          { k: 'avg', label: 'Avg cost', num: 1, v: function (r) { return +r.h.avgPrice || NaN; }, td: function (r) { return '<td class="num">' + (r.h.avgPrice ? C.fmtNum(r.h.avgPrice) : '—') + '</td>'; } },
-          { k: 'ltp', label: 'LTP', num: 1, v: function (r) { return r.m.price; }, td: function (r) { return '<td class="num">' + (r.m.hasPrice ? C.fmtNum(r.m.price) : '—') + (r.type === 'stock' ? '<small>' + srcTag(CACHE.quotes[C.yahooSymbol(r.h.symbol, r.h.exchange)]) + '</small>' : '') + '</td>'; } },
-          { k: 'dayPct', label: 'Today', num: 1, v: function (r) { return r.m.hasPrice && r.m.dayKnown !== false ? r.dayChangePct : NaN; }, td: function (r) { return fmtPctCell(r.m.hasPrice && r.m.dayKnown !== false ? r.dayChangePct : NaN, 5); } },
-          { k: 'day', label: 'Day P&amp;L', num: 1, v: function (r) { return r.dayChange; }, td: function (r) { return '<td class="num ' + cls(r.dayChange) + '">' + moneyS(r.dayChange) + '</td>'; } },
-          { k: 'invested', label: 'Invested', num: 1, v: function (r) { return r.invested; }, td: function (r) { return '<td class="num">' + money(r.type === 'stock' ? r.m.exposure : r.invested) + '</td>'; } },
-          { k: 'value', label: 'Value', num: 1, v: function (r) { return r.value; }, td: function (r) { return '<td class="num"><b>' + money(r.type === 'stock' && r.h.position === 'short' ? r.m.marketValue : r.value) + '</b></td>'; } },
-          { k: 'pnl', label: 'P&amp;L', num: 1, v: function (r) { return r.pnl; }, td: function (r) { return '<td class="num ' + cls(r.pnl) + '">' + moneyS(r.pnl) + '</td>'; } },
-          { k: 'realized', label: 'Realised P&amp;L', num: 1, v: function (r) { return hasImportedPnl(r.h, 'realizedPnl') ? +r.h.realizedPnl : NaN; }, td: function (r) { return '<td class="num ' + (hasImportedPnl(r.h, 'realizedPnl') ? cls(+r.h.realizedPnl) : '') + '">' + (hasImportedPnl(r.h, 'realizedPnl') ? moneyS(+r.h.realizedPnl) : '—') + '</td>'; } },
-          { k: 'pnlPct', label: 'P&amp;L %', num: 1, v: function (r) { return r.pnlPct; }, td: function (r) { return fmtPctCell(r.pnlPct, 60); } }
-        ], rows, { sort: 'value', rowAttr: function (r) { return ' data-id="' + esc(r.id) + '"'; } }) + '</div>';
+        h += '<div class="card wide">' + tableHtml('hold', holdCols(), rows, { sort: 'value', rowAttr: function (r) { return ' data-id="' + esc(r.id) + '"'; } }) + '</div>';
         h += '<p class="hint">Click a column to sort. Short positions add only their unrealised P&amp;L to net worth; the amount shown is market exposure.</p>';
       } else {
       h += '<div class="card" style="padding:4px 14px">';
@@ -2439,6 +2427,7 @@
     el.innerHTML = h;
     bindTables(el, function () { again(); });
     bindCommon(el);
+    bindFoldTree(el);
     var dh = $('#deadHead', el); if (dh) dh.onclick = function () { S.settings.deadOpen = S.settings.deadOpen === 0 ? 1 : 0; save(); again(); };
     var mb = $('#moreRows', el); if (mb) mb.onclick = function () { holdLimit += 150; again(); };
     $$('[data-hid]', el).forEach(function (n) { n.onclick = function () { openStockSheet(n.getAttribute('data-hid')); }; });
@@ -2463,6 +2452,84 @@
     if (opts.after) opts.after();
   }
 
+  // 2.19.5: holdings table columns (desktop list and each folder in the Folders view)
+  function holdCols() {
+    return [
+      { k: 'name', label: 'Holding', v: function (r) { return r.name.toLowerCase(); }, td: function (r) { return '<td class="nm"><b>' + esc(r.type === 'stock' ? C.stockLabel(r.h) : r.name) + '</b>' + (r.type === 'stock' && r.h.position === 'short' ? ' <span class="badge short">SHORT</span>' : '') + (r.type === 'stock' ? priceTag(r.m.priceSource) : '') + '<small>' + esc(r.type === 'stock' ? r.name : (C.CLASS_LABEL[r.cls] || '')) + '</small></td>'; } },
+      { k: 'cap', label: 'Cap', v: function (r) { return r.type === 'stock' ? C.CAP_ORDER.indexOf(capOfH(r.h)) : 99; }, td: function (r) { return '<td>' + (r.type === 'stock' ? capBadge(r.h) : '<span class="muted">—</span>') + '</td>'; } },
+      { k: 'member', label: 'Folder', v: function (r) { return r.member; }, td: function (r) { var src = r.type === 'mf' ? (mfPlatformOf(r.h) ? 'via ' + mfPlatformOf(r.h) : '') : (r.h.source && r.h.source !== 'Manual' ? r.h.source : ''); return '<td class="pf">' + memberDot(r.memberId) + esc(r.member) + (src ? '<small>' + esc(src) + '</small>' : '') + '</td>'; } },
+      { k: 'qty', label: 'Qty', num: 1, v: function (r) { return +(r.h.qty || r.h.units) || 0; }, td: function (r) { return '<td class="num">' + C.fmtNum(r.h.qty || r.h.units, 3) + '</td>'; } },
+      { k: 'avg', label: 'Avg cost', num: 1, v: function (r) { return +r.h.avgPrice || NaN; }, td: function (r) { return '<td class="num">' + (r.h.avgPrice ? C.fmtNum(r.h.avgPrice) : '—') + '</td>'; } },
+      { k: 'ltp', label: 'LTP', num: 1, v: function (r) { return r.m.price; }, td: function (r) { return '<td class="num">' + (r.m.hasPrice ? C.fmtNum(r.m.price) : '—') + (r.type === 'stock' ? '<small>' + srcTag(CACHE.quotes[C.yahooSymbol(r.h.symbol, r.h.exchange)]) + '</small>' : '') + '</td>'; } },
+      { k: 'dayPct', label: 'Today', num: 1, v: function (r) { return r.m.hasPrice && r.m.dayKnown !== false ? r.dayChangePct : NaN; }, td: function (r) { return fmtPctCell(r.m.hasPrice && r.m.dayKnown !== false ? r.dayChangePct : NaN, 5); } },
+      { k: 'day', label: 'Day P&amp;L', num: 1, v: function (r) { return r.dayChange; }, td: function (r) { return '<td class="num ' + cls(r.dayChange) + '">' + moneyS(r.dayChange) + '</td>'; } },
+      { k: 'invested', label: 'Invested', num: 1, v: function (r) { return r.invested; }, td: function (r) { return '<td class="num">' + money(r.type === 'stock' ? r.m.exposure : r.invested) + '</td>'; } },
+      { k: 'value', label: 'Value', num: 1, v: function (r) { return r.value; }, td: function (r) { return '<td class="num"><b>' + money(r.type === 'stock' && r.h.position === 'short' ? r.m.marketValue : r.value) + '</b></td>'; } },
+      { k: 'pnl', label: 'P&amp;L', num: 1, v: function (r) { return r.pnl; }, td: function (r) { return '<td class="num ' + cls(r.pnl) + '">' + moneyS(r.pnl) + '</td>'; } },
+      { k: 'realized', label: 'Realised P&amp;L', num: 1, v: function (r) { return hasImportedPnl(r.h, 'realizedPnl') ? +r.h.realizedPnl : NaN; }, td: function (r) { return '<td class="num ' + (hasImportedPnl(r.h, 'realizedPnl') ? cls(+r.h.realizedPnl) : '') + '">' + (hasImportedPnl(r.h, 'realizedPnl') ? moneyS(+r.h.realizedPnl) : '—') + '</td>'; } },
+      { k: 'pnlPct', label: 'P&amp;L %', num: 1, v: function (r) { return r.pnlPct; }, td: function (r) { return fmtPctCell(r.pnlPct, 60); } }
+    ];
+  }
+  // 2.19.5: Folders view (and sort by Folder): main name › sub-folder groups, collapsed by default, each with totals.
+  // Open groups are remembered in S.settings.foldOpen (js/foldtree.js); toggling only flips the DOM (no re-render).
+  function foldInfo(mid) {
+    var m = member(mid), p = m ? person(m.personId) : null;
+    return { personId: p ? p.id : '', personName: p ? p.name : '', folderName: m ? folderLabel(m, p) : 'No folder' };
+  }
+  function foldTotsHtml(t) {
+    return '<span class="fold-tot"><b data-amt>' + C.fmtShort(t.value) + '</b><small class="' + cls(t.pnl) + '" data-amt>' + sgn(t.pnl, C.fmtShort) + ' (' + C.fmtPct(t.pnlPct) + ')</small><small class="' + cls(t.day) + '" data-amt>' + sgn(t.day, C.fmtShort) + ' ' + dayWord(true) + '</small></span>';
+  }
+  function foldTreeHtml(rows) {
+    var tree = FoldTree.build(rows, foldInfo), map = S.settings.foldOpen || {}, all = FoldTree.keys(tree), wide = isWide(), allOn = FoldTree.allOpen(map, all);
+    var nF = tree.reduce(function (n, p) { return n + p.folders.length; }, 0);
+    var x = '<div class="fold-bar"><span class="muted small">' + tree.length + (tree.length === 1 ? ' name' : ' names') + ' · ' + nF + (nF === 1 ? ' folder' : ' folders') + ' · ' + rows.length + ' holdings</span>' +
+      '<button type="button" class="btn ghost sm" id="foldAll" data-open="' + (allOn ? '1' : '0') + '">' + (allOn ? '⊟ Collapse all' : '⊞ Expand all') + '</button></div>';
+    x += '<div class="fold-tree">';
+    tree.forEach(function (p, pi) {
+      var po = FoldTree.isOpen(map, p.key), pp = p.id !== '__none' ? person(p.id) : null;
+      x += '<section class="card fold fold-p' + (po ? ' open' : '') + '"><button type="button" class="fold-h" data-fold="' + esc(p.key) + '" aria-expanded="' + po + '" aria-controls="fd_p' + pi + '"><span class="fold-chev" aria-hidden="true">›</span><i class="dot" style="background:' + esc((pp && pp.color) || '#999') + '"></i><span class="fold-nm"><b>' + esc(p.name) + '</b><small>' + p.folders.length + (p.folders.length === 1 ? ' folder' : ' folders') + ' · ' + p.tot.n + (p.tot.n === 1 ? ' holding' : ' holdings') + '</small></span>' + foldTotsHtml(p.tot) + '</button>';
+      x += '<div class="fold-b" id="fd_p' + pi + '"' + (po ? '' : ' hidden') + '>';
+      p.folders.forEach(function (f, fi) {
+        var fo = FoldTree.isOpen(map, f.key), m = member(f.id);
+        x += '<div class="fold fold-f' + (fo ? ' open' : '') + '"><button type="button" class="fold-h" data-fold="' + esc(f.key) + '" aria-expanded="' + fo + '" aria-controls="fd_f' + pi + '_' + fi + '"><span class="fold-chev" aria-hidden="true">›</span><i class="dot" style="background:' + esc((m && m.color) || '#999') + '"></i><span class="fold-nm"><b>' + esc(f.name) + '</b><small>' + (m && (m.broker || kindLabel(m.kind)) && (m.broker || kindLabel(m.kind)) !== f.name ? esc(m.broker || kindLabel(m.kind)) + ' · ' : '') + f.tot.n + (f.tot.n === 1 ? ' holding' : ' holdings') + '</small></span>' + foldTotsHtml(f.tot) + '</button>';
+        x += '<div class="fold-b fold-rows" id="fd_f' + pi + '_' + fi + '"' + (fo ? '' : ' hidden') + '>';
+        if (wide) x += tableHtml('hold', holdCols(), f.rows, { sort: 'value', rowAttr: function (r) { return ' data-id="' + esc(r.id) + '"'; } }).replace(/^<div class="tbl-sort">[\s\S]*?<\/div>/, '');
+        else x += f.rows.map(function (r) { return rowHtml(r); }).join('');
+        x += '</div></div>';
+      });
+      x += '</div></section>';
+    });
+    x += '</div><p class="hint">Tap a name or folder (›) to open or close it, or use Expand all / Collapse all. Each one stays the way you left it.' + (wide ? ' Click a column title to sort inside the folders.' : '') + '</p>';
+    return x;
+  }
+  function bindFoldTree(el) {
+    if (!$('.fold-tree', el)) return;
+    var keysNow = function () { return $$('[data-fold]', el).map(function (n) { return n.getAttribute('data-fold'); }); };
+    var setBtn = function () {
+      var b = $('#foldAll', el); if (!b) return;
+      var on = FoldTree.allOpen(S.settings.foldOpen, keysNow());
+      b.setAttribute('data-open', on ? '1' : '0'); b.textContent = on ? '⊟ Collapse all' : '⊞ Expand all';
+    };
+    var apply = function (n, open) {
+      n.setAttribute('aria-expanded', open ? 'true' : 'false');
+      var body = document.getElementById(n.getAttribute('aria-controls'));
+      if (n.parentNode) n.parentNode.classList.toggle('open', open);
+      if (body) { if (open) body.removeAttribute('hidden'); else body.setAttribute('hidden', ''); }
+    };
+    $$('[data-fold]', el).forEach(function (n) {
+      n.onclick = function () {
+        var k = n.getAttribute('data-fold'), open = !FoldTree.isOpen(S.settings.foldOpen, k);
+        S.settings.foldOpen = FoldTree.setOpen(S.settings.foldOpen, k, open); save();
+        apply(n, open); setBtn();
+      };
+    });
+    var all = $('#foldAll', el);
+    if (all) all.onclick = function () {
+      var open = all.getAttribute('data-open') !== '1';
+      S.settings.foldOpen = FoldTree.setAll(S.settings.foldOpen, keysNow(), open); save();
+      $$('[data-fold]', el).forEach(function (n) { apply(n, open); }); setBtn();
+    };
+  }
   // ---------------- modal picker (bottom sheet on phones, dialog on desktop) ----------------
   function syncBodyLock() { document.body.classList.toggle('has-sheet', sheetStack.length > 0); }
   function picker(title, options, cb) {
@@ -7326,12 +7393,21 @@
     }
     return null;
   }
-  function heroTickHtml() {
-    var one = HERO_TICK.map(function (t) {
-      var it = HeroChart.tickerItem(t[1], heroTickQuote(t[0]), { rupee: !!t[2], dp: t[2] ? 0 : 2 });
-      return '<span class="mt-i ' + (it.dir > 0 ? 'up' : it.dir < 0 ? 'dn' : '') + '" data-ht="' + esc(t[0]) + '"><b class="mt-n">' + esc(it.name) + '</b><span class="mt-p">' + esc(it.price) + '</span><span class="mt-c">' + esc(it.chg + (it.pct ? ' (' + it.pct + ')' : '')) + '</span></span>';
-    }).join('<span class="mt-sep" aria-hidden="true">◆</span>');
-    return '<div class="mh-tick" role="marquee" aria-label="Nifty 50, Sensex, gold and silver"><div class="mh-run"><div class="mh-seg">' + one + '<span class="mt-sep" aria-hidden="true">◆</span></div><div class="mh-seg" aria-hidden="true">' + one + '<span class="mt-sep">◆</span></div></div></div>';
+  // 2.19.5: the gold ticker strip is gone; its four quotes now sit on a gold 3D cube (one face each) on the right
+  function heroFaceInner(t) {
+    var it = HeroChart.tickerItem(t[1], heroTickQuote(t[0]), { rupee: !!t[2], dp: t[2] ? 0 : 2 });
+    var arrow = it.dir > 0 ? '▲ ' : it.dir < 0 ? '▼ ' : '';
+    return { cls: it.dir > 0 ? 'up' : it.dir < 0 ? 'dn' : '', price: it.price, chg: it.chg ? arrow + it.chg.replace(/^[+−]/, '') + (it.pct ? ' (' + it.pct + ')' : '') : '', short: it.pct ? arrow + it.pct : (it.chg ? arrow + it.chg : '') };
+  }
+  function heroCubeHtml() {
+    var s = heroData()['^NSEI'], open = C.isMarketOpen();
+    var sess = s ? HeroChart.sessionLabel(s, open && s.day === HeroChart.istKey(Date.now())) : (HERO.fails ? 'Chart unavailable' : 'Loading…');
+    var faces = HERO_TICK.map(function (t, i) {
+      var f = heroFaceInner(t);
+      return '<button type="button" class="mc-face mc-f' + i + (i === 0 ? ' on' : '') + '" data-cf="' + esc(t[0]) + '" data-ci="' + i + '" aria-label="Open ' + esc(t[1]) + ' quote"' + (i ? ' tabindex="-1" aria-hidden="true"' : '') + '>' +
+        '<small class="mq-n">' + esc(t[1]) + '</small><b class="mq-p">' + esc(f.price) + '</b><span class="mq-c ' + f.cls + '"><span class="mq-full">' + esc(f.chg) + '</span><span class="mq-short">' + esc(f.short) + '</span></span>' + (i === 0 ? '<small class="mq-t">' + esc(sess) + '</small>' : '') + '</button>';
+    }).join('');
+    return '<div class="mh-cubebox" role="group" aria-label="Nifty 50, Sensex, gold and silver"><div class="mh-cube" style="--n:0">' + faces + '</div><div class="mc-dots" aria-hidden="true">' + HERO_TICK.map(function (t, i) { return '<i class="' + (i === 0 ? 'on' : '') + '"></i>'; }).join('') + '</div></div>';
   }
   function heroChartSvg() {
     var s = heroData()['^NSEI'], p = s && s.points ? HeroChart.chartPaths(s, 1000, 300, 26, 34) : null;
@@ -7340,24 +7416,16 @@
       (isFinite(p.prevY) ? '<line class="mh-prev" x1="0" x2="1000" y1="' + p.prevY + '" y2="' + p.prevY + '"/>' : '') +
       '<path class="mh-area" d="' + p.area + '" fill="url(#mhFill)"/><path class="mh-line" d="' + p.line + '"/></svg>';
   }
-  function heroQuoteInner() {
-    var s = heroData()['^NSEI'], open = C.isMarketOpen();
-    var q = heroTickQuote('^NSEI'), it = HeroChart.tickerItem('NIFTY 50', q, {});
-    return '<small class="mq-n">NIFTY 50</small><b class="mq-p">' + esc(it.price) + '</b><span class="mq-c ' + (it.dir > 0 ? 'up' : it.dir < 0 ? 'dn' : '') + '">' + (it.chg ? (it.dir > 0 ? '▲ ' : it.dir < 0 ? '▼ ' : '') + esc(it.chg.replace(/^[+−]/, '')) + ' (' + esc(it.pct) + ')' : '') + '</span><small class="mq-t">' + esc(s ? HeroChart.sessionLabel(s, open && s.day === HeroChart.istKey(Date.now())) : (HERO.fails ? 'Chart unavailable' : 'Loading chart…')) + '</small>';
-  }
   function heroStatusHtml() {
     var d = new Date(), open = C.isMarketOpen();
     return '<span class="mh-dot' + (open ? ' on' : '') + '"></span>' + esc(HeroChart.statusLine(Date.now(), open, window.Holidays)) + ' · ' + esc(d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }));
   }
   function heroBannerHtml() {
     var chart = heroChartSvg();
-    var k = 0, letters = APP_NAME.split(' ').map(function (w) { // words never break between letters
-      return '<span class="mh-w">' + w.split('').map(function (ch) { return '<span class="mh-l" style="--i:' + (k++) + '">' + esc(ch) + '</span>'; }).join('') + '</span>';
-    }).join(' ');
     setTimeout(heroKick, 0);
     return '<div class="mkt-hero span2' + (chart ? ' has-chart' : '') + '" id="mktHero"><img src="img/market-hero.svg" alt="" class="mkt-hero-img" width="1200" height="360"><div class="mh-chartbox">' + chart + '</div>' +
-      '<div class="mh-body"><div class="mkt-hero-txt"><div class="mh-name"><span class="mh-sr">' + APP_NAME + '</span><span class="mh-ls" aria-hidden="true">' + letters + '</span></div><div class="mh-sub">' + APP_FAMILY + '</div><div class="mh-meta">' + heroStatusHtml() + '</div></div>' +
-      '<button type="button" class="mh-quote" data-hq="1" aria-label="Open Nifty 50 quote">' + heroQuoteInner() + '</button></div>' + heroTickHtml() + '</div>';
+      '<div class="mh-body"><div class="mkt-hero-txt"><div class="mh-name"><span class="mh-gold">' + esc(APP_NAME) + '</span></div><div class="mh-sub">' + APP_FAMILY + '</div><div class="mh-meta">' + heroStatusHtml() + '</div></div>' +
+      heroCubeHtml() + '</div></div>';
   }
   // repaint only the hero's own nodes (no screen re-render)
   function heroPaint() {
@@ -7365,27 +7433,59 @@
     var chart = heroChartSvg(), box = $('.mh-chartbox', el);
     if (box && chart && box.innerHTML !== chart) box.innerHTML = chart;
     el.classList.toggle('has-chart', !!chart);
-    var q = $('.mh-quote', el); if (q) q.innerHTML = heroQuoteInner();
     var m = $('.mh-meta', el); if (m) m.innerHTML = heroStatusHtml();
+    // update each cube face in place (text only, no re-render, rotation keeps running)
     HERO_TICK.forEach(function (t) {
-      var it = HeroChart.tickerItem(t[1], heroTickQuote(t[0]), { rupee: !!t[2], dp: t[2] ? 0 : 2 });
-      $$('[data-ht="' + t[0] + '"]', el).forEach(function (n) {
-        n.classList.toggle('up', it.dir > 0); n.classList.toggle('dn', it.dir < 0);
-        var p = $('.mt-p', n), c = $('.mt-c', n);
-        if (p) p.textContent = it.price; if (c) c.textContent = it.chg + (it.pct ? ' (' + it.pct + ')' : '');
+      var f = heroFaceInner(t);
+      $$('[data-cf="' + t[0] + '"]', el).forEach(function (n) {
+        var p = $('.mq-p', n), c = $('.mq-c', n), cf = $('.mq-full', n), cs = $('.mq-short', n);
+        if (p && p.textContent !== f.price) p.textContent = f.price;
+        if (cf && cf.textContent !== f.chg) cf.textContent = f.chg;
+        if (cs && cs.textContent !== f.short) cs.textContent = f.short;
+        if (c) { c.classList.toggle('up', f.cls === 'up'); c.classList.toggle('dn', f.cls === 'dn'); }
       });
     });
+    var st = $('.mc-f0 .mq-t', el), s0 = heroData()['^NSEI'];
+    if (st) st.textContent = s0 ? HeroChart.sessionLabel(s0, C.isMarketOpen() && s0.day === HeroChart.istKey(Date.now())) : (HERO.fails ? 'Chart unavailable' : 'Loading…');
   }
+  // 2.19.5: gold cube - turns to the next face every 3.5 s; pauses on hover / touch / keyboard focus / hidden tab.
+  // Reduced motion or High Contrast: no turning, the four faces sit as a 2 x 2 grid (all tappable).
+  var HERO_CUBE_MS = 3500;
   function heroBind(el) {
     if (el.getAttribute('data-hb')) return; el.setAttribute('data-hb', '1');
-    var q = $('.mh-quote', el); if (q) q.onclick = function () { if (window.Market) window.Market.openQuote('^NSEI', 'NIFTY 50'); };
-    var tk = $('.mh-tick', el), rel = null;
-    if (tk) {
-      tk.addEventListener('touchstart', function () { clearTimeout(rel); tk.classList.add('hold'); }, { passive: true });
-      var off = function () { clearTimeout(rel); rel = setTimeout(function () { tk.classList.remove('hold'); }, 1500); };
-      tk.addEventListener('touchend', off); tk.addEventListener('touchcancel', off);
-      tk.addEventListener('focusin', function () { tk.classList.add('hold'); }); tk.addEventListener('focusout', off);
-    }
+    var box = $('.mh-cubebox', el), cube = box && $('.mh-cube', box); if (!cube) return;
+    var faces = $$('.mc-face', cube), dots = $$('.mc-dots i', box), n = 0, hold = 0, rel = null, tm = null;
+    // one handler on the box: 3D hit-testing can land on the box instead of the turning face, so a tap anywhere on the
+    // cube opens the face in front (in the 2 x 2 grid, the face tapped); Enter / Space on a face bubbles here too
+    box.addEventListener('click', function (e) {
+      var f = e.target && e.target.closest ? e.target.closest('.mc-face') : null;
+      if (!f || (!box.classList.contains('static') && !f.classList.contains('on'))) f = box.classList.contains('static') ? null : $('.mc-face.on', cube);
+      var t = f ? HERO_TICK[+f.getAttribute('data-ci')] : null;
+      if (t && window.Market) window.Market.openQuote(t[0], t[1].replace(/ ₹.*$/, ''));
+    });
+    var still = function () { return heroReduced(); };
+    var show = function () {
+      var i = ((n % 4) + 4) % 4, st = still();
+      box.classList.toggle('static', st);
+      cube.style.setProperty('--n', st ? 0 : n);
+      faces.forEach(function (f, k) {
+        var on = st || k === i; f.classList.toggle('on', k === i);
+        if (on) { f.removeAttribute('tabindex'); f.removeAttribute('aria-hidden'); } else { f.setAttribute('tabindex', '-1'); f.setAttribute('aria-hidden', 'true'); }
+      });
+      dots.forEach(function (d, k) { d.classList.toggle('on', k === i); });
+    };
+    var tick = function () {
+      if (!box.isConnected) { clearInterval(tm); return; }
+      if (hold || document.hidden || still()) { show(); return; }
+      n++; show();
+    };
+    var on = function () { clearTimeout(rel); hold = 1; box.classList.add('hold'); };
+    var off = function (ms) { clearTimeout(rel); rel = setTimeout(function () { hold = 0; box.classList.remove('hold'); }, ms || 0); };
+    box.addEventListener('mouseenter', on); box.addEventListener('mouseleave', function () { off(0); });
+    box.addEventListener('touchstart', on, { passive: true });
+    box.addEventListener('touchend', function () { off(2500); }); box.addEventListener('touchcancel', function () { off(2500); });
+    box.addEventListener('focusin', on); box.addEventListener('focusout', function () { off(0); });
+    show(); tm = setInterval(tick, HERO_CUBE_MS);
   }
   function heroSchedule(ms) { clearTimeout(HERO.timer); HERO.timer = setTimeout(heroKick, Math.max(1000, ms)); }
   function heroKick() {
