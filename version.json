@@ -1,13 +1,20 @@
 {
-  "version": "2.19.3",
+  "version": "2.19.4",
   "notes": [
-    "Home banner now shows the real Nifty 50 chart for today (or the last trading day when the market is closed or on a holiday), with the live Nifty level and today's change on the right. If the chart can't load, the old picture stays.",
-    "New gold ticker along the bottom of the banner: Nifty 50, Sensex, gold (₹ per 10 g) and silver (₹ per kg) with today's change. It keeps moving in a loop; hold a finger on it (or point with the mouse) to pause.",
-    "The app name in the banner now appears letter by letter with a soft golden shine.",
-    "Side panel (shortcuts) opens and closes with a smooth 3D swing, tiles slide in one after another, and they lift a little when you touch or point at them.",
-    "Animations stay off if your phone is set to reduce motion, or with the High Contrast theme."
+    "Check accounts now finds duplicate entries: the same share or fund entered twice (or more) for the same name and broker. For each one you choose: Merge (quantities added, average cost worked out, earliest buy date kept), Keep both, or Delete one entry. You confirm first, and Undo is there.",
+    "New: Delete name. Short one-word names like \"Rhythm\" or \"Priya\" that look like part of a fuller name are flagged in Check accounts. Delete a name from Check accounts or from the name's ⋯ menu, and choose what happens to its holdings: move them to another name, keep them \"Not under a name\", or delete them too. You confirm first, and Undo is there."
   ],
   "history": [
+    {
+      "version": "2.19.3",
+      "notes": [
+        "Home banner now shows the real Nifty 50 chart for today (or the last trading day when the market is closed or on a holiday), with the live Nifty level and today's change on the right. If the chart can't load, the old picture stays.",
+        "New gold ticker along the bottom of the banner: Nifty 50, Sensex, gold (₹ per 10 g) and silver (₹ per kg) with today's change. It keeps moving in a loop; hold a finger on it (or point with the mouse) to pause.",
+        "The app name in the banner now appears letter by letter with a soft golden shine.",
+        "Side panel (shortcuts) opens and closes with a smooth 3D swing, tiles slide in one after another, and they lift a little when you touch or point at them.",
+        "Animations stay off if your phone is set to reduce motion, or with the High Contrast theme."
+      ]
+    },
     {
       "version": "2.19.2",
       "notes": [
