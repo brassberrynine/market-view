@@ -6,7 +6,7 @@
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
   var STATE_KEY = 'fp_state_v1', CACHE_KEY = 'fp_cache_v1';
-  var APP_VERSION = '2.19.2';
+  var APP_VERSION = '2.19.3';
   var APP_NAME = 'Dugar MarketView', APP_FAMILY = 'Dugar Family';
   var Bridge = window.AndroidBridge || null;
   // Web build: no native bridge, so HTTP goes through js/net.js (CORS relays, queue, cache)
@@ -104,6 +104,7 @@
   function quoteTtl() { return C.isMarketOpen() ? (WEB ? 5 * 60000 : 60000) : 15 * 60000; }
   function webTtl(url) {
     if (/news\.google\.com/.test(url)) return 3 * 3600000;
+    if (/\/v8\/finance\/chart\/[^?]*\?range=5d&interval=5m/.test(url)) return C.isMarketOpen() ? 60000 : 10 * 60000; // 2.19.3: Home hero chart
     if (/\/v[78]\/finance\/(chart|spark)/.test(url)) return /range=1d&/.test(url) ? Math.min(quoteTtl(), 60000) : 30 * 60000;
     if (/\/finance\/search|mfapi\.in\/mf\/search/.test(url)) return 10 * 60000;
     if (/mfapi\.in|amfiindia/.test(url)) return 30 * 60000;
@@ -7303,12 +7304,117 @@
     bindFdActs(el);
   }
 
-  // ---------------- stock-market hero banner (Home only; bundled SVG, no hotlink) ----------------
-  function heroBannerHtml() {
-    var d = new Date(), open = C.isMarketOpen();
-    return '<div class="mkt-hero span2" role="img" aria-label="Stock market chart illustration"><img src="img/market-hero.svg" alt="" class="mkt-hero-img" width="1200" height="360">' +
-      '<div class="mkt-hero-txt"><div class="mh-name">' + APP_NAME + '</div><div class="mh-sub">' + APP_FAMILY + '</div><div class="mh-meta"><span class="mh-dot' + (open ? ' on' : '') + '"></span>' + (open ? 'Market open' : 'Market closed') + ' · ' + esc(d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' })) + '</div></div></div>';
+  // ---------------- stock-market hero banner (Home only) ----------------
+  // 2.19.3: the background is the real Nifty 50 chart of the latest session (Yahoo 5-min, range 5d so a closed day /
+  // holiday shows the last session); img/market-hero.svg stays underneath as the fallback until data arrives (or if it
+  // never does). Right: Nifty level + day change. Bottom: gold ticker (Nifty, Sensex, gold, silver). Fetching runs in the
+  // background with its own backoff and never re-renders the screen: only the hero's own nodes are updated.
+  var HERO = { busy: false, fails: 0, nextTry: 0, timer: null };
+  var HERO_TICK = [['^NSEI', 'NIFTY 50', 0], ['^BSESN', 'SENSEX', 0], ['IN:GOLD', 'GOLD ₹/10g', 1], ['IN:SILVER', 'SILVER ₹/kg', 1]];
+  function heroData() { return CACHE.hero || {}; }
+  function heroReduced() { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.getAttribute('data-theme') === 'access'; } catch (e) { return false; } }
+  function heroTickQuote(sym) {
+    var hd = heroData()[sym];
+    var mq = window.Market && window.Market.state ? window.Market.state().Q[sym] : null;
+    if (hd && isFinite(hd.price) && (!mq || !(mq.time > hd.time + 60000) || /^IN:/.test(sym))) return { price: hd.price, chg: hd.chg, pct: hd.pct };
+    if (mq && isFinite(mq.price)) {
+      // live-bar quote: for indices its change uses Yahoo's 1-day previous close, so take only the price when a session close is known
+      if (hd && isFinite(hd.prevClose) && !/^IN:/.test(sym)) return { price: mq.price, prev: hd.day === HeroChart.istKey(mq.time || Date.now()) ? hd.prevClose : NaN };
+      return { price: mq.price, prev: mq.prev, chg: mq.chg, pct: mq.pct, approx: !!mq.approx };
+    }
+    return null;
   }
+  function heroTickHtml() {
+    var one = HERO_TICK.map(function (t) {
+      var it = HeroChart.tickerItem(t[1], heroTickQuote(t[0]), { rupee: !!t[2], dp: t[2] ? 0 : 2 });
+      return '<span class="mt-i ' + (it.dir > 0 ? 'up' : it.dir < 0 ? 'dn' : '') + '" data-ht="' + esc(t[0]) + '"><b class="mt-n">' + esc(it.name) + '</b><span class="mt-p">' + esc(it.price) + '</span><span class="mt-c">' + esc(it.chg + (it.pct ? ' (' + it.pct + ')' : '')) + '</span></span>';
+    }).join('<span class="mt-sep" aria-hidden="true">◆</span>');
+    return '<div class="mh-tick" role="marquee" aria-label="Nifty 50, Sensex, gold and silver"><div class="mh-run"><div class="mh-seg">' + one + '<span class="mt-sep" aria-hidden="true">◆</span></div><div class="mh-seg" aria-hidden="true">' + one + '<span class="mt-sep">◆</span></div></div></div>';
+  }
+  function heroChartSvg() {
+    var s = heroData()['^NSEI'], p = s && s.points ? HeroChart.chartPaths(s, 1000, 300, 26, 34) : null;
+    if (!p) return '';
+    return '<svg class="mh-chart ' + (p.up ? 'up' : 'dn') + '" viewBox="0 0 1000 300" preserveAspectRatio="none" aria-hidden="true" focusable="false"><defs><linearGradient id="mhFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".42"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>' +
+      (isFinite(p.prevY) ? '<line class="mh-prev" x1="0" x2="1000" y1="' + p.prevY + '" y2="' + p.prevY + '"/>' : '') +
+      '<path class="mh-area" d="' + p.area + '" fill="url(#mhFill)"/><path class="mh-line" d="' + p.line + '"/></svg>';
+  }
+  function heroQuoteInner() {
+    var s = heroData()['^NSEI'], open = C.isMarketOpen();
+    var q = heroTickQuote('^NSEI'), it = HeroChart.tickerItem('NIFTY 50', q, {});
+    return '<small class="mq-n">NIFTY 50</small><b class="mq-p">' + esc(it.price) + '</b><span class="mq-c ' + (it.dir > 0 ? 'up' : it.dir < 0 ? 'dn' : '') + '">' + (it.chg ? (it.dir > 0 ? '▲ ' : it.dir < 0 ? '▼ ' : '') + esc(it.chg.replace(/^[+−]/, '')) + ' (' + esc(it.pct) + ')' : '') + '</span><small class="mq-t">' + esc(s ? HeroChart.sessionLabel(s, open && s.day === HeroChart.istKey(Date.now())) : (HERO.fails ? 'Chart unavailable' : 'Loading chart…')) + '</small>';
+  }
+  function heroStatusHtml() {
+    var d = new Date(), open = C.isMarketOpen();
+    return '<span class="mh-dot' + (open ? ' on' : '') + '"></span>' + esc(HeroChart.statusLine(Date.now(), open, window.Holidays)) + ' · ' + esc(d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }));
+  }
+  function heroBannerHtml() {
+    var chart = heroChartSvg();
+    var k = 0, letters = APP_NAME.split(' ').map(function (w) { // words never break between letters
+      return '<span class="mh-w">' + w.split('').map(function (ch) { return '<span class="mh-l" style="--i:' + (k++) + '">' + esc(ch) + '</span>'; }).join('') + '</span>';
+    }).join(' ');
+    setTimeout(heroKick, 0);
+    return '<div class="mkt-hero span2' + (chart ? ' has-chart' : '') + '" id="mktHero"><img src="img/market-hero.svg" alt="" class="mkt-hero-img" width="1200" height="360"><div class="mh-chartbox">' + chart + '</div>' +
+      '<div class="mh-body"><div class="mkt-hero-txt"><div class="mh-name"><span class="mh-sr">' + APP_NAME + '</span><span class="mh-ls" aria-hidden="true">' + letters + '</span></div><div class="mh-sub">' + APP_FAMILY + '</div><div class="mh-meta">' + heroStatusHtml() + '</div></div>' +
+      '<button type="button" class="mh-quote" data-hq="1" aria-label="Open Nifty 50 quote">' + heroQuoteInner() + '</button></div>' + heroTickHtml() + '</div>';
+  }
+  // repaint only the hero's own nodes (no screen re-render)
+  function heroPaint() {
+    var el = $('#mktHero'); if (!el) return;
+    var chart = heroChartSvg(), box = $('.mh-chartbox', el);
+    if (box && chart && box.innerHTML !== chart) box.innerHTML = chart;
+    el.classList.toggle('has-chart', !!chart);
+    var q = $('.mh-quote', el); if (q) q.innerHTML = heroQuoteInner();
+    var m = $('.mh-meta', el); if (m) m.innerHTML = heroStatusHtml();
+    HERO_TICK.forEach(function (t) {
+      var it = HeroChart.tickerItem(t[1], heroTickQuote(t[0]), { rupee: !!t[2], dp: t[2] ? 0 : 2 });
+      $$('[data-ht="' + t[0] + '"]', el).forEach(function (n) {
+        n.classList.toggle('up', it.dir > 0); n.classList.toggle('dn', it.dir < 0);
+        var p = $('.mt-p', n), c = $('.mt-c', n);
+        if (p) p.textContent = it.price; if (c) c.textContent = it.chg + (it.pct ? ' (' + it.pct + ')' : '');
+      });
+    });
+  }
+  function heroBind(el) {
+    if (el.getAttribute('data-hb')) return; el.setAttribute('data-hb', '1');
+    var q = $('.mh-quote', el); if (q) q.onclick = function () { if (window.Market) window.Market.openQuote('^NSEI', 'NIFTY 50'); };
+    var tk = $('.mh-tick', el), rel = null;
+    if (tk) {
+      tk.addEventListener('touchstart', function () { clearTimeout(rel); tk.classList.add('hold'); }, { passive: true });
+      var off = function () { clearTimeout(rel); rel = setTimeout(function () { tk.classList.remove('hold'); }, 1500); };
+      tk.addEventListener('touchend', off); tk.addEventListener('touchcancel', off);
+      tk.addEventListener('focusin', function () { tk.classList.add('hold'); }); tk.addEventListener('focusout', off);
+    }
+  }
+  function heroSchedule(ms) { clearTimeout(HERO.timer); HERO.timer = setTimeout(heroKick, Math.max(1000, ms)); }
+  function heroKick() {
+    var el = $('#mktHero'); if (!el) return;
+    heroBind(el); heroPaint();
+    if (HERO.busy || document.hidden) return;
+    var now = Date.now(), open = C.isMarketOpen(), hd = heroData(), at = hd.at || 0;
+    if (now < HERO.nextTry) return heroSchedule(HERO.nextTry - now);
+    var fresh = hd['^NSEI'] && now - at < (open ? 90000 : 15 * 60000) && !(open && hd['^NSEI'].day !== HeroChart.istKey(now));
+    if (fresh) return heroSchedule((open ? 90000 : 15 * 60000) - (now - at));
+    HERO.busy = true;
+    var got = {};
+    var one = function (sym) {
+      return yahoo('/v8/finance/chart/' + encodeURIComponent(sym) + '?range=5d&interval=5m').then(function (t) { got[sym] = HeroChart.parseSession(t); }, function () { });
+    };
+    // one after the other: keeps the free relay's per-minute budget for the rest of the app
+    one('^NSEI').then(function () { return one('^BSESN'); }).then(function () {
+      HERO.busy = false;
+      if (got['^NSEI'] || got['^BSESN']) {
+        var h = Object.assign({}, CACHE.hero || {}, got, { at: Date.now() });
+        if (h['^BSESN']) { h['^BSESN'] = Object.assign({}, h['^BSESN']); delete h['^BSESN'].points; } // only the Nifty chart is drawn
+        CACHE.hero = h; saveCache(); HERO.fails = 0; HERO.nextTry = 0;
+      } else {
+        HERO.fails++; HERO.nextTry = Date.now() + Math.min(15 * 60000, 30000 * Math.pow(2, Math.min(HERO.fails - 1, 5))); // 30 s, 1, 2, 4, 8, 15 min
+      }
+      heroPaint();
+      heroSchedule(HERO.nextTry ? HERO.nextTry - Date.now() : (C.isMarketOpen() ? 90000 : 15 * 60000));
+    });
+  }
+  document.addEventListener('market:paint', function () { if ($('#mktHero')) heroPaint(); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && $('#mktHero')) heroKick(); });
 
   // ---------------- PAN / Aadhaar: extract, review and edit before saving ----------------
   function cleanOcrLine(l) { return String(l || '').replace(/[|\\_~`"“”‘’<>{}\[\]]/g, ' ').replace(/\s{2,}/g, ' ').trim(); }
@@ -7827,7 +7933,16 @@
     var d = destById(spItems()[i]); if (!d) return spPick(i);
     picker(d.icon + ' ' + d.label, [{ label: '🔁 Replace with…', value: 'rep' }, { label: '✕ Remove from side panel', value: 'del' }, { label: 'Cancel', value: '' }], function (v) { if (v === 'rep') spPick(i); else if (v === 'del') spSet(i, null); });
   }
-  var spEditMode = false;
+  var spEditMode = false, spAnimNext = false, spCloseT = null;
+  // 2.19.3: spring close (3D swing out) before the rail is hidden; instant when motion is reduced or on the desktop rail
+  function spClose() {
+    if (!document.body.classList.contains('sp-open')) return;
+    var still = heroReduced() || window.matchMedia('(min-width: 1000px)').matches;
+    if (still) { document.body.classList.remove('sp-open'); renderSidePanel(); return; }
+    document.body.classList.add('sp-closing');
+    clearTimeout(spCloseT);
+    spCloseT = setTimeout(function () { document.body.classList.remove('sp-open', 'sp-closing'); renderSidePanel(); }, 230);
+  }
   function renderSidePanel() {
     var on = !!S.settings.sidePanel;
     document.body.classList.toggle('has-sidepanel', on);
@@ -7839,15 +7954,16 @@
       ($('#app') || document.body).appendChild(box);
     }
     var items = spItems();
-    var x = '<button type="button" class="sp-tab" id="spTab" aria-label="Shortcuts" aria-expanded="' + document.body.classList.contains('sp-open') + '"><span>⋮</span></button><div class="sp-rail"><button type="button" class="sp-search" id="spSearch" aria-label="Search everything" title="Search"><span class="sp-ic">🔍</span><span class="sp-l">Search</span></button>';
+    var anim = spAnimNext && document.body.classList.contains('sp-open'); spAnimNext = false; // stagger only on the render that opens the panel
+    var x = '<button type="button" class="sp-tab" id="spTab" aria-label="Shortcuts" aria-expanded="' + document.body.classList.contains('sp-open') + '"><span>⋮</span></button><div class="sp-rail' + (anim ? ' sp-anim' : '') + '"><button type="button" class="sp-search" id="spSearch" aria-label="Search everything" title="Search" style="--i:0"><span class="sp-ic">🔍</span><span class="sp-l">Search</span></button>';
     x += items.map(function (id, i) {
       var d = id && destById(id);
-      return d ? '<button type="button" class="sp-slot' + (('tab:' + tab) === id ? ' on' : '') + (spEditMode ? ' editing' : '') + '" data-sp="' + i + '" title="' + esc(d.label) + '"><span class="sp-ic">' + d.icon + '</span><span class="sp-l">' + esc(d.short) + '</span>' + (spEditMode ? '<i class="sp-x">✕</i>' : '') + '</button>'
-        : '<button type="button" class="sp-slot empty" data-sp="' + i + '" aria-label="Add shortcut ' + (i + 1) + '"><span class="sp-ic">+</span></button>';
+      return d ? '<button type="button" class="sp-slot' + (('tab:' + tab) === id ? ' on' : '') + (spEditMode ? ' editing' : '') + '" data-sp="' + i + '" title="' + esc(d.label) + '" style="--i:' + (i + 1) + '"><span class="sp-ic">' + d.icon + '</span><span class="sp-l">' + esc(d.short) + '</span>' + (spEditMode ? '<i class="sp-x">✕</i>' : '') + '</button>'
+        : '<button type="button" class="sp-slot empty" data-sp="' + i + '" aria-label="Add shortcut ' + (i + 1) + '" style="--i:' + (i + 1) + '"><span class="sp-ic">+</span></button>';
     }).join('');
-    x += '<button type="button" class="sp-edit' + (spEditMode ? ' on' : '') + '" id="spEdit" aria-pressed="' + spEditMode + '" title="Edit shortcuts">' + (spEditMode ? '✓' : '✎') + '</button></div>';
+    x += '<button type="button" class="sp-edit' + (spEditMode ? ' on' : '') + '" id="spEdit" aria-pressed="' + spEditMode + '" title="Edit shortcuts" style="--i:' + (items.length + 1) + '">' + (spEditMode ? '✓' : '✎') + '</button></div>';
     box.innerHTML = x;
-    $('#spTab', box).onclick = function () { document.body.classList.toggle('sp-open'); renderSidePanel(); };
+    $('#spTab', box).onclick = function () { if (document.body.classList.contains('sp-open')) return spClose(); clearTimeout(spCloseT); document.body.classList.remove('sp-closing'); document.body.classList.add('sp-open'); spAnimNext = true; renderSidePanel(); };
     $('#spEdit', box).onclick = function () { spEditMode = !spEditMode; renderSidePanel(); };
     $('#spSearch', box).onclick = function () { openGlobalSearch(); };
     $$('[data-sp]', box).forEach(function (b) {
@@ -7865,7 +7981,7 @@
     $$('#tabbar button[data-tab]').forEach(function (b) { if (!b.querySelector('.pin-btn')) b.insertAdjacentHTML('beforeend', pinHtml('tab:' + b.getAttribute('data-tab'))); });
     bindPins($('#tabbar'));
     renderDrawerReports();
-    document.addEventListener('click', function (e) { if (document.body.classList.contains('sp-open') && e.target.isConnected && !e.target.closest('#sidePanel') && !e.target.closest('.modal-bg')) { document.body.classList.remove('sp-open'); renderSidePanel(); } });
+    document.addEventListener('click', function (e) { if (document.body.classList.contains('sp-open') && e.target.isConnected && !e.target.closest('#sidePanel') && !e.target.closest('.modal-bg')) spClose(); });
     renderSidePanel();
   }
   function openSidePanelSettings() {

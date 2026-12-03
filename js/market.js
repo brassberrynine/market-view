@@ -165,7 +165,7 @@
     return { pepper: c.pepper && Array.isArray(c.pepper.rows) ? c.pepper : null, spot: c.spot || null, ibja: c.ibja || null, err: {} };
   }
   function saveCx() { try { localStorage.setItem(CX_KEY, JSON.stringify({ pepper: CX.pepper, spot: CX.spot, ibja: CX.ibja })); } catch (e) { } }
-  function cxWanted() { return (cfg.bar && CX_ITEMS.some(x => cfg.cx[x[0]])) || !!$('#lqCx'); }
+  function cxWanted() { return (cfg.bar && CX_ITEMS.some(x => cfg.cx[x[0]])) || !!$('#lqCx') || !!$('#mktHero'); } // 2.19.3: the Home hero ticker shows gold / silver too
   // own relay (relay/worker.js /proxy) when an API key carries one, else the public routes in net.js (custom proxy, r.jina.ai, allorigins)
   function cxGet(url, check) {
     const r = DP.relay ? DP.relay() : null;
@@ -184,7 +184,7 @@
     if (!X || cxBusy || !DP || !cxWanted()) return Promise.resolve();
     const jobs = [];
     const wantPepper = cfg.cx.pepperFut || cfg.cx.pepperSpot || !!$('#lqCx');
-    const wantMetal = cfg.cx.goldInr || cfg.cx.silverInr || !!$('#lqCx');
+    const wantMetal = cfg.cx.goldInr || cfg.cx.silverInr || !!$('#lqCx') || !!$('#mktHero');
     if (wantMetal && due(CX.ibja && CX.ibja.at, 1800000)) {
       jobs.push(() => cxGet(IBJA, t => { X.parseIbja(t); }).then(t => {
         CX.ibja = Object.assign(X.parseIbja(t), { at: Date.now() }); delete CX.err.ibja;
@@ -400,7 +400,10 @@
       el.classList.add(q.dir > 0 ? 'fl-up' : 'fl-dn');
     }
   }
-  function paint() { $$('[data-lq]').forEach(paintEl); movers(); if (MQ.on) mqMeasure(); }
+  function paint() {
+    $$('[data-lq]').forEach(paintEl); movers(); if (MQ.on) mqMeasure();
+    try { if (typeof CustomEvent === 'function' && document.dispatchEvent) document.dispatchEvent(new CustomEvent('market:paint')); } catch (e) { } // 2.19.3: Home hero ticker
+  }
 
   // ---------------- status ----------------
   function stateInfo() {
