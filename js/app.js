@@ -6,7 +6,7 @@
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
   var STATE_KEY = 'fp_state_v1', CACHE_KEY = 'fp_cache_v1';
-  var APP_VERSION = '2.19.1';
+  var APP_VERSION = '2.19.2';
   var APP_NAME = 'Dugar MarketView', APP_FAMILY = 'Dugar Family';
   var Bridge = window.AndroidBridge || null;
   // Web build: no native bridge, so HTTP goes through js/net.js (CORS relays, queue, cache)
@@ -893,6 +893,18 @@
     try { renderContent(keepScroll); }
     finally { renderSummaryMemo = previousSummaryMemo; }
   }
+  // 2.19.2: today's profit / loss on every screen (the dashboard already shows it in its hero)
+  function todayStrip(main) {
+    var old = $('#todayStrip'); if (old) old.remove();
+    if (tab === 'dashboard' || !S.holdings || !S.holdings.length) return;
+    var t; try { t = C.summarize(S, ctx(), scopeOpts()); } catch (e) { return; }
+    if (!t || !t.rows || !t.rows.length) return;
+    var d = +t.dayChange || 0, c = cls(d);
+    var el = document.createElement('div'); el.id = 'todayStrip'; el.className = 'today-strip';
+    el.innerHTML = '<span>' + esc(dayWord()) + (isScoped() ? ' · ' + esc(scopeName()) : '') + '</span><b class="' + c + '">' + sgn(d, function (v) { return C.fmtINR(v, 0); }) + ' <small>' + C.fmtPct(t.dayChangePct) + '</small></b><span class="muted">Total ' + sgn(t.pnl, C.fmtShort) + '</span>';
+    el.onclick = function () { setTab('dashboard'); };
+    main.insertBefore(el, main.firstChild);
+  }
   function renderContent(keepScroll) {
     if (mfReclassify()) save();
     updateHeader();
@@ -919,6 +931,7 @@
     else if (tab === 'downloads') renderDownloads(main);
     else if (tab === 'reminders') renderReminders(main);
     else renderSettings(main);
+    todayStrip(main);
     syncFab();
     syncDebtNav();
     debtMigNotice();

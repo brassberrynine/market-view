@@ -1,9 +1,7 @@
 {
-  "version": "2.19.1",
+  "version": "2.19.2",
   "notes": [
-    "Fix: Reports (and the dashboard) could freeze when NSE or Yahoo didn't answer. A failed load kept retrying and redrawing nonstop; now it waits 3 to 5 minutes, or until you tap Reload / Rescan.",
-    "Faster: what you're waiting on (Analyze stock, a report you open, FII / DII) now jumps ahead of background price updates. Strategy and pattern scans use 6 months of data instead of a year.",
-    "Daily candle check: scans and Analyze stock show whether today's candle has formed (before 9:15 am, live until 3:30 pm, formed after close, or not in the data yet). Stocks whose latest candle is missing are badged. Scans refresh every 30 min in market hours and retry every 20 min after close until the day's candle arrives. Real open-high-low candles from live quotes are kept for 8 days."
+    "Today's profit / loss now shows at the top of every screen and report (Holdings, Stocks, MFs, Reports, Analysis and the rest), with the overall gain beside it. It follows the folder you've picked. Tap it to open the dashboard."
   ],
   "history": [
     {

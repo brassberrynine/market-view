@@ -4,6 +4,9 @@
 
 Family portfolio tracker (stocks, MFs, FDs, PPF/EPF/NPS…). Static PWA: all data stays in the browser on the device; optional account (2.9.0) keeps an encrypted copy in the user's own Google Drive (no server).
 
+## New in 2.19.2
+- Today's profit / loss now shows at the top of every screen and report (Holdings, Stocks, MFs, Reports, Analysis and the rest), with the overall gain beside it. It follows the folder you've picked. Tap it to open the dashboard.
+
 ## New in 2.19.1
 - Fix: Reports (and the dashboard) could freeze when NSE or Yahoo didn't answer. A failed load kept retrying and redrawing nonstop; now it waits 3 to 5 minutes, or until you tap Reload / Rescan.
 - Faster: what you're waiting on (Analyze stock, a report you open, FII / DII) now jumps ahead of background price updates. Strategy and pattern scans use 6 months of data instead of a year.

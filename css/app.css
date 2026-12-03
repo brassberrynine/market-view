@@ -2669,3 +2669,7 @@ html[data-menu-icons="colorful"] .nav-rudder button:nth-child(6n) svg { color: #
 .cndl.formed { background: color-mix(in srgb, var(--gain) 14%, transparent); }
 .cndl.live { background: color-mix(in srgb, #f5a623 18%, transparent); }
 .cndl.pending, .cndl.early, .cndl.closed { background: color-mix(in srgb, var(--loss) 10%, transparent); }
+
+/* 2.19.2 today strip */
+.today-strip{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 12px;margin:0 0 8px;border-radius:10px;background:var(--card,#1b1f2a);border:1px solid var(--line,rgba(127,127,127,.25));font-size:13px;cursor:pointer}
+.today-strip b{font-size:15px}.today-strip b small{font-weight:500;font-size:12px}
