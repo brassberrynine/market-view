@@ -1,10 +1,19 @@
 {
-  "version": "2.19.4",
+  "version": "2.19.5",
   "notes": [
-    "Check accounts now finds duplicate entries: the same share or fund entered twice (or more) for the same name and broker. For each one you choose: Merge (quantities added, average cost worked out, earliest buy date kept), Keep both, or Delete one entry. You confirm first, and Undo is there.",
-    "New: Delete name. Short one-word names like \"Rhythm\" or \"Priya\" that look like part of a fuller name are flagged in Check accounts. Delete a name from Check accounts or from the name's ⋯ menu, and choose what happens to its holdings: move them to another name, keep them \"Not under a name\", or delete them too. You confirm first, and Undo is there."
+    "Home banner: the gold ticker strip at the bottom is gone. The box on the right is now a gold 3D cube that turns every few seconds to show Nifty 50, Sensex, gold (₹ per 10 g) and silver (₹ per kg), each with today's change in green or red. Point at it or hold a finger on it to stop it turning, and tap a face to open that quote. Prices keep updating by themselves.",
+    "The \"Dugar MarketView\" name in the banner is now gold, with a shine running across the letters and a gold line drawing under it.",
+    "Holdings: new Folders view (and sorting by Folder) groups everything by name and sub-folder. Each one starts closed and shows just its totals; tap it (or the › arrow) to open it, and the arrow turns down. Expand all / Collapse all is at the top, and the app remembers which ones you left open.",
+    "If your phone is set to reduce motion, or with the High Contrast theme, the cube doesn't turn: all four prices show together in a small grid, and the name stays plain gold."
   ],
   "history": [
+    {
+      "version": "2.19.4",
+      "notes": [
+        "Check accounts now finds duplicate entries: the same share or fund entered twice (or more) for the same name and broker. For each one you choose: Merge (quantities added, average cost worked out, earliest buy date kept), Keep both, or Delete one entry. You confirm first, and Undo is there.",
+        "New: Delete name. Short one-word names like \"Rhythm\" or \"Priya\" that look like part of a fuller name are flagged in Check accounts. Delete a name from Check accounts or from the name's ⋯ menu, and choose what happens to its holdings: move them to another name, keep them \"Not under a name\", or delete them too. You confirm first, and Undo is there."
+      ]
+    },
     {
       "version": "2.19.3",
       "notes": [

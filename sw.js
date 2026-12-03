@@ -39,12 +39,13 @@
  * 2.17.0: js/mflist.js + data/mf-schemes.json (every AMFI scheme, ~8.9k) precached for instant offline fund search.
  * 2.19.3: js/herochart.js (Home hero: real Nifty 50 chart + gold ticker); Yahoo chart requests stay network-only (cross-origin).
  * 2.19.4: js/datacheck.js (Check accounts: duplicate holdings, stray single-word names, Delete name).
+ * 2.19.5: js/foldtree.js (collapsible folder groups in Holdings); Home hero gold cube replaces the ticker strip.
  * Bump VERSION whenever any shell file changes so clients pick up the new build. */
-var VERSION = 'mv-web-v2.19.4';
+var VERSION = 'mv-web-v2.19.5';
 var SHELL = [
   './', 'index.html', 'manifest.webmanifest',
   'css/app.css', 'css/themes2.css', 'css/kits-2-18.css', 'js/market.js', 'js/commodities.js', 'js/mflist.js', 'data/mf-schemes.json',
-  'js/config.js', 'js/holidays.js', 'js/mfcodes.js', 'js/core.js', 'js/vault.js', 'js/secure.js', 'js/account.js', 'js/gdrive.js', 'js/sectors.js', 'js/analytics.js', 'js/pdfdocs.js', 'js/net.js', 'js/livedata.js', 'js/charts.js', 'js/fdparse.js', 'js/fdocr.js', 'js/fdgroup.js', 'js/gsearch.js', 'js/stockanalysis.js', 'js/signals.js', 'js/themeopts.js', 'js/herochart.js', 'js/datacheck.js', 'js/app.js',
+  'js/config.js', 'js/holidays.js', 'js/mfcodes.js', 'js/core.js', 'js/vault.js', 'js/secure.js', 'js/account.js', 'js/gdrive.js', 'js/sectors.js', 'js/analytics.js', 'js/pdfdocs.js', 'js/net.js', 'js/livedata.js', 'js/charts.js', 'js/fdparse.js', 'js/fdocr.js', 'js/fdgroup.js', 'js/gsearch.js', 'js/stockanalysis.js', 'js/signals.js', 'js/themeopts.js', 'js/herochart.js', 'js/datacheck.js', 'js/foldtree.js', 'js/app.js',
   'css/fonts/poppins-latin-400.woff2', 'css/fonts/poppins-latin-600.woff2', 'css/fonts/poppins-latin-700.woff2',
   'css/fonts/montserrat-latin-500.woff2', 'css/fonts/montserrat-latin-700.woff2', 'css/fonts/montserrat-latin-800.woff2',
   'css/fonts/inter-latin-var.woff2', 'css/fonts/nunito-latin-var.woff2', 'css/fonts/dmsans-latin-var.woff2', 'css/fonts/outfit-latin-var.woff2',
