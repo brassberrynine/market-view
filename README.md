@@ -1,8 +1,14 @@
-# Dugar MarketView (web app) v2.19.0
+# Dugar MarketView (web app) v2.19.3
 
 **Dugar MarketView** · Dugar Family
 
 Family portfolio tracker (stocks, MFs, FDs, PPF/EPF/NPS…). Static PWA: all data stays in the browser on the device; optional account (2.9.0) keeps an encrypted copy in the user's own Google Drive (no server).
+
+## New in 2.19.3
+- **Home hero = real Nifty 50 chart** (`heroBannerHtml` / `heroKick` / `heroPaint` in `js/app.js`, pure helpers in `js/herochart.js` = `window.HeroChart`, Node test `tests/herochart.test.js`). Yahoo `v8/finance/chart/^NSEI?range=5d&interval=5m` (and `^BSESN`) through the normal network layer (relay, network-only, never cached by `sw.js`); `HeroChart.parseSession` keeps only the latest IST session, so a closed market / holiday (`window.Holidays`) shows the last session. Previous close = last 5-min bar of the session before (Yahoo's 1-day `chartPreviousClose` for Indian indices can be two sessions old), then `meta.fulldayChange`. Drawn as an inline SVG (line + soft area + dashed previous close) under a dark scrim; `img/market-hero.svg` stays as the fallback until data arrives. Background refresh: 90 s while open, 15 min closed, backoff 30 s → 15 min on failure; only the hero's own nodes repaint (no screen re-render). Last data kept in `fp_cache_v1` as `CACHE.hero`.
+- **Layout:** left = "Dugar MarketView" (letter-by-letter reveal + golden glint), "Dugar Family", market open / closed (holiday name, weekend) and date; right = Nifty level, change and % (green / red), "Live · hh:mm IST" or "Last session · Thu 3 Dec". Tap it for the Nifty quote sheet.
+- **Gold ticker** (`.mh-tick`): Nifty 50, Sensex, gold ₹/10 g, silver ₹/kg (IBJA via `js/market.js`, COMEX × USD/INR ≈ fallback, '—' when nothing is available). CSS marquee loop (two copies, `translateX(-50%)`), paused on hover / touch / focus; static and wrapped with reduced motion or the High Contrast theme. `js/market.js` now fetches IBJA when the hero is on screen and fires `market:paint` after each paint.
+- **Side panel 3D** (`css/app.css`, `spClose()` in `js/app.js`): perspective + spring `rotateY` / `translateZ` open and close, staggered tile entrance (only on the render that opens it), deeper layered shadow, hover / press lift. Desktop permanent rail, solid (reduced transparency) fallback and reduced motion unchanged.
 
 ## New in 2.19.2
 - Today's profit / loss now shows at the top of every screen and report (Holdings, Stocks, MFs, Reports, Analysis and the rest), with the overall gain beside it. It follows the folder you've picked. Tap it to open the dashboard.

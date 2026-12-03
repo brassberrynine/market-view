@@ -1,9 +1,19 @@
 {
-  "version": "2.19.2",
+  "version": "2.19.3",
   "notes": [
-    "Today's profit / loss now shows at the top of every screen and report (Holdings, Stocks, MFs, Reports, Analysis and the rest), with the overall gain beside it. It follows the folder you've picked. Tap it to open the dashboard."
+    "Home banner now shows the real Nifty 50 chart for today (or the last trading day when the market is closed or on a holiday), with the live Nifty level and today's change on the right. If the chart can't load, the old picture stays.",
+    "New gold ticker along the bottom of the banner: Nifty 50, Sensex, gold (₹ per 10 g) and silver (₹ per kg) with today's change. It keeps moving in a loop; hold a finger on it (or point with the mouse) to pause.",
+    "The app name in the banner now appears letter by letter with a soft golden shine.",
+    "Side panel (shortcuts) opens and closes with a smooth 3D swing, tiles slide in one after another, and they lift a little when you touch or point at them.",
+    "Animations stay off if your phone is set to reduce motion, or with the High Contrast theme."
   ],
   "history": [
+    {
+      "version": "2.19.2",
+      "notes": [
+        "Today's profit / loss now shows at the top of every screen and report (Holdings, Stocks, MFs, Reports, Analysis and the rest), with the overall gain beside it. It follows the folder you've picked. Tap it to open the dashboard."
+      ]
+    },
     {
       "version": "2.19.0",
       "notes": [
