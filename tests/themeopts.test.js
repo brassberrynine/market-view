@@ -8,7 +8,7 @@ function check(name, fn) { try { fn(); console.log('ok   ' + name); } catch (e) 
 
 check('defaults follow the theme', function () {
   var a = T.appearance({});
-  assert.deepStrictEqual(a, { font: '', pattern: '', cardStyle: '', corners: '', sideTone: '', sidebar: 'full' });
+  assert.deepStrictEqual(a, { font: '', pattern: '', cardStyle: '', corners: '', sideTone: '', sidebar: 'full', carved: '' });
   assert.deepStrictEqual(T.appearance(null), a);
 });
 check('known values map to CSS', function () {
@@ -19,7 +19,14 @@ check('known values map to CSS', function () {
 });
 check('unknown values fall back without throwing', function () {
   var a = T.appearance({ font: 'comic', pattern: '<x>', cardStyle: 5, corners: {}, sideTone: 'blue', sidebar: 'x' });
-  assert.deepStrictEqual(a, { font: '', pattern: '', cardStyle: '', corners: '', sideTone: '', sidebar: 'full' });
+  assert.deepStrictEqual(a, { font: '', pattern: '', cardStyle: '', corners: '', sideTone: '', sidebar: 'full', carved: '' });
+});
+check('3.16: carved title is off by default and turns on only when chosen (sanitize too)', function () {
+  assert.strictEqual(T.appearance({}).carved, '');
+  assert.strictEqual(T.appearance({ carved: 'on' }).carved, 'on');
+  assert.strictEqual(T.appearance({ carved: 'yes' }).carved, '');
+  var st = { carved: 'bogus' }; assert.strictEqual(T.sanitize(st), true); assert.strictEqual(st.carved, '');
+  st = { carved: 'on' }; assert.strictEqual(T.sanitize(st), false); assert.strictEqual(st.carved, 'on');
 });
 check('sanitize is idempotent and only touches set keys', function () {
   var st = { font: 'comic', pattern: 'grid', theme: 'aurora' };

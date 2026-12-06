@@ -341,6 +341,7 @@
 
   // Yahoo / Morningstar short names -> words AMFI and mfapi.in use ("HDFC Pharma and Healthcare Dir Gr")
   var ABBR = [
+    [/\bD[\s-]*Gr\b/g, 'Direct Growth'], [/\bR[\s-]*Gr\b/g, 'Regular Growth'], [/\bD[\s-]*IDCW\b/g, 'Direct IDCW'], [/\bPPFAS\b/gi, 'Parag Parikh'], // 4.02: broker summaries ("HDFC Mid Cap D-Gr")
     [/\bdir\b/gi, 'Direct'], [/\breg\b/gi, 'Regular'], [/\bgr\b/gi, 'Growth'], [/\bgth\b/gi, 'Growth'],
     [/\bidcw[\s-]*[pr]\b/gi, 'IDCW'], [/\bdiv\b/gi, 'IDCW'], [/\bpl\b/gi, 'Plan'], [/\bfd\b/gi, 'Fund'], [/\beq\b/gi, 'Equity'],
     [/\bopp\b/gi, 'Opportunities'], [/\bopps\b/gi, 'Opportunities'], [/\bsm\s*cp\b/gi, 'Small Cap'], [/\bmd\s*cp\b/gi, 'Mid Cap'],

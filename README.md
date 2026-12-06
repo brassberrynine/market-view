@@ -1,8 +1,151 @@
-# Dugar MarketView (web app) v2.19.5
+# Dugar MarketView (web app) v4.06
 
 **Dugar MarketView** · Dugar Family
 
 Family portfolio tracker (stocks, MFs, FDs, PPF/EPF/NPS…). Static PWA: all data stays in the browser on the device; optional account (2.9.0) keeps an encrypted copy in the user's own Google Drive (no server).
+
+## Project documents
+[PRD](docs/PRD.md) · [Design](docs/DESIGN.md) · [Architecture](docs/ARCHITECTURE.md) · [Data](docs/DATA.md) · [APIs](docs/API.md) · [Plan](docs/PLAN.md) · [Setup](docs/SETUP.md) · [Features](docs/FEATURES.md) · [Security](docs/SECURITY.md) · [Integrations](docs/INTEGRATIONS.md) · [Testing](docs/TESTING.md) · [Debugging](docs/DEBUGGING.md)
+
+## New in 4.06
+- New: Check & fix records (Menu › 🛠️ Check & fix records, also under Family). It checks every record and lists each fix with a tick box: mutual funds or SGBs saved as shares move to their own section, missing NSE symbol / ISIN filled from the NSE list, missing AMFI scheme codes from the fund list, missing BSE codes looked up online, and rows with no buy price or no price source shown for a hand edit. Nothing changes until you tap Apply, only ticked fixes run, and Undo works afterwards.
+
+## New in 4.05
+- Sync import: an *unchanged* row that is an SGB / bond but was saved as a stock is moved with `C.toDebt` (4.04 only did this for updated rows).
+
+## New in 4.04
+- **Summary import fix** (`js/app/import.js`): `saveAll` fills missing MF scheme codes from `MFLIST.searchNow` + `MfCodes.pickScheme` (no wait for the online search; funds resolve first in `resolveAll`); a sync update whose file row is an SGB / bond moves an earlier plain stock row with `C.toDebt`.
+
+## New in 4.03
+- **Delete all data moved** to Settings › Privacy, backup & restore (Danger zone card at the bottom); `wipeAllData()` in `js/app/settings.js`, same two confirmations.
+
+## New in 4.02
+(Released on hellorajiv1008.github.io, which ran 2.9.0 before; this is brassberry2 4.01 plus the changes below.)
+- **Holdings summaries split by class.** `parsePlainText` (`js/core.js`) now follows section titles and table headers (`summarySection`): *Units / NAV* → Mutual Funds, *Sovereign Gold Bond* / SGB names → SGBs (the year in “GOI SGB 2031” is kept in the name, not read as the quantity), *Fixed deposits* / *Principal / Maturity* → FDs (`summaryFdRow`, saved as FD holdings by `draftToHolding`), shares stay Stocks. Generic, not Angel-only. `js/mfcodes.js` expands `D-Gr` / `R-Gr` / `D-IDCW` and `PPFAS` so the scheme search picks the Direct Growth AMFI code. Import preview type list gains *FD*. Test: `tests/holdingsummary.test.js` with `tests/fixtures/holdings-summary-angel.txt` (account number removed): 28 stocks ₹7,86,436, 6 MFs ₹1,90,881, 1 SGB ₹13,184.
+- **Seven new theme kits** in `css/kits-4-02.css`: Mint Neu (`mintneu`), Frost Glass (`frostglass`), Graphite Glow (`grglow`), Clay Icons (`clay`), Neon Ring (`neonring`), Lavender Dusk (`dusk`), Charcoal Gold (`chgold`). Pill buttons with hover / focus glow and pressed state, chips, toggles, tabs, cards and icon tiles restyled; listed first under *New themes*. Bundled fonts only; contrast and gain / loss tests extended.
+- `tests/appsrc.js` (used by three theme tests but missing from the repo) added; `sw.js` also removes this site's old `fp-web-v2.9.0` cache.
+- `docs/` project documents (not precached).
+
+## New in 4.01
+(Includes the unpublished 3.16 work; there was no 3.16 release.)
+- **Eight theme kits from 3.16** in `css/kits-3-16.css`: Forest Leaf (`forest`), Vision Cream (`vcream`), Neu Teal (`neuteal`), Pearl Glow (`pearl`), Lilac Docs (`lilac`), Ocean Glass (`ocean`), Sage Productive (`sage`), Orix (`orix`). Light, soft shadows; bundled fonts only; gain green / loss red (checked by `tests/themecontrast.test.js`, `tests/themecolors.test.js`).
+- **Carved title** (`S.settings.carved = 'on'`, `html.carved-title`), opt-in, off by default (`js/themeopts.js`, `tests/themeopts.test.js`).
+- **Buy more / Sell** for stocks and MFs, **Close / sell early** for FDs. Pure logic in `js/core.js` (`buyMore`, `sellUnits`, `fdCloseEarly`, `avgCost`, `soldOut`), average-cost method. Trades are stored with the holding as `h.txns` (`{ t: 'buy'|'sell'|'close', qty, price, date, pnl, amount }`); a sell adds to `h.realizedPnl`; a full sell sets `h.soldOut` (date) and the holding leaves the totals but stays in the data (*Sold holdings* block, Reports › Realised). Old holdings without `txns` work unchanged. Tests: `tests/buysell.test.js`.
+- **UI rules (see CLAUDE.md):** “new” dots (`NEW_IDS`, `newDot`, `markSeen`, seen ids in `localStorage` `fp_seen_new`), closed blocks (`blockHtml`), compact holdings boxes (`cboxHtml`), all in `js/app/common.js` (start-up).
+
+## New in 3.15
+- **Five new theme kits** (Settings › Theme › Colour theme kits, also in *All colour themes*), modelled on reference screens. Styles live in `css/kits-3-15.css` (loaded after `css/kits-2-18.css`); ids are registered in `THEMES` (`js/app/shell.js`, start-up) and `THEME_KITS` (`js/app/themes.js`, on demand).
+  - **Wallet Night** (`wallet`, dark): slate-navy `#2b2f45` page with an orange `#ff5a1f` corner blob, darker raised cards with stacked-card offsets, uppercase letter-spaced Montserrat headings with an orange underline, orange round + button, white-ring hero accent.
+  - **Coral Teal** (`coral`, light): coral `#ff7a5c` top bar flowing into a curved header band, white cards on a pale peach-grey page, teal `#00897b` hero / buttons / chips, amber `#f6b33c` and coral KPI tiles, underlined inputs, Roboto.
+  - **Lavender Soft** (`lavsoft`, light): neumorphic lavender `#e9e8f5` (light + shadow raised cards, inset inputs and segmented controls), purple `#6c2bd9` hero / chips / buttons, coral-red `#ff4d5e` round actions, 28 px corners, Poppins.
+  - **Graphite Neon** (`graphite`, dark): charcoal `#1c1e21` with soft raised panels, mint `#2ee6b0` and amber `#ff9a3c` glowing thin borders, rings and dots, Rajdhani.
+  - **Midnight Gold** (`mgold`, dark): blue-black `#1a1d24` with a radial golden glow, an inline-SVG golden mountain ridge in the net-worth card, thin gold numerals, light Jost.
+- **Fonts stay offline.** Rajdhani (500/600) and Jost (variable 300–600) Latin subsets are bundled in `css/fonts/` (SIL OFL, see `FONTS-LICENSE.txt`), precached by `sw.js` (`b2-web-v3.15`) and added to the font picker. No Google Fonts requests.
+- Gain stays green and loss red in every new kit; the palettes pass `tests/themecontrast.test.js` (text, muted, accent, gain / loss contrast) and `tests/themecolors.test.js` (banner, cube, KPI, PDF header).
+
+## New in 3.14
+- **Top holdings show what you invested.** Each row in Home's *Top holdings by value* (All / Stocks / Mutual funds / FDs chips) now reads value over **Inv ₹… · share %**, e.g. `₹15.01 L` / `Inv ₹12.30 L · 4.6%`. Stocks use their combined cost across folders, funds are summed by scheme, FDs use the **principal**. Blurred under *Hide amounts* like the value.
+- **Today's ₹ move per share / unit.** LTP minus the previous close (NAV minus the previous NAV for funds), e.g. previous close ₹1,002 → LTP ₹1,005 shows **+₹3.00**. Green / red; shown only when today's move is known (`dayKnown`: a current quote with a real previous close), otherwise **—**. Funds keep 4 decimals for moves under ₹1.
+  - Home **sorted by % change** list (Column style): the right side is three stacked lines in *Today* mode: ₹ move per share / unit, % change, total ₹ change today for the holding. The left side is name / holding value / LTP (NAV). *Overall P&L %* mode keeps two lines (%, overall ₹ P&L).
+  - Heatmap tiles (*Today*): large tiles show the ₹ move per share under the %.
+  - Stocks and Mutual funds screens: on phones the *Today* figure is the same three stacked lines (per share, %, total ₹); the desktop table's *Today* column shows the per-share move above the % (the *Day P&L* column has the total). The combined view adds it before "% today".
+- `Core` `mfMetrics` now returns `prevClose` (previous NAV). Helpers `unitMove`, `fmtUnitMove`, `unitMoveHtml`, `dayPctCell` live in `js/app/shell.js` (start-up). Tests: `tests/heatcols.test.js`.
+
+## New in 3.13
+- **Faster start.** The app opens with only what Home needs: startup JavaScript drops from about 3.1 MB (≈1 MB gzipped) to about 1.05 MB (≈0.36 MB gzipped). SheetJS (`lib/xlsx.full.min.js`), pdf.js (`lib/pdf.min.js`), `js/pdfdocs.js`, `js/signals.js`, `js/barstore.js`, `js/stockanalysis.js`, `js/mfrating.js`, `js/fdparse.js`, `js/fdocr.js`, `js/gsearch.js` and `js/commodities.js` are no longer in `index.html`; they load the first time a feature needs them. Saved prices show on Home at once and the first price refresh now starts right after the first render.
+- **`js/app.js` is split by screen.** `js/app.js` keeps the core (version, storage, network, script loader). Start-up files, in `index.html` order: `js/app/lazy.js` (loader), `prices.js`, `shell.js`, `common.js`, `sheets.js`, `holdings.js`, `home.js`, `folders.js`, `lock.js`, `reminders.js`, `nav.js`, `account.js`, `mfcodes.js`, `boot.js` (last; runs `boot()`). On demand: `reports.js`, `news.js`, `signals.js`, `mfstars.js`, `detail.js`, `forms.js`, `fds.js`, `fdscan.js`, `debt.js`, `stocks.js`, `import.js`, `settings.js`, `themes.js`, `organise.js`, `family.js`, `profiles.js`, `analysis.js`, `fundamentals.js`, `acctui.js`, `downloads.js`.
+- **How it works.** They are classic scripts (not ES modules): the old IIFE body is now top-level code, so functions and variables stay shared exactly as before. `js/app/lazy.js` lists each on-demand group (`LAZY`: its files and the groups it needs first) and `need(group)` loads it once. `render()` shows a short *Loading…* for a screen whose code is not in yet and draws it when it arrives. Calls into on-demand code from start-up code go through small stub functions at the end of `lazy.js`: a stub loads the group and calls the real function, which replaces the stub when its file runs. SheetJS (import, Excel export), pdf.js (PDF statements, FD scans) and Live market (`js/commodities.js` + `js/market.js`) are loaded with `need('xlsx')`, `need('pdfjs')` and `need('market')` right where they are used. `loadScript()` now injects each file once.
+- **Adding code:** a function used by Home or at start-up belongs in a start-up file. A new on-demand function that start-up code calls needs a stub in `lazy.js` (or a `need()` before the call), and a new file goes into `LAZY`, `index.html` (start-up files only) and `SHELL` in `sw.js`.
+- **Offline:** `sw.js` (`b2-web-v3.13`) precaches every split file and library, so on-demand screens also open offline. Tests that read the app source use `tests/appsrc.js` (all app files joined).
+
+## New in 3.12
+- Home's **sorted by % change** list (the heatmap card in Column style, Today / Overall P&L % and Stocks / All assets) now shows two lines per row: name, bar and % on the first; holding value · **LTP** and **today's gain in ₹** on the second. In *Overall P&L %* mode the ₹ figure is the overall P&L instead. Funds in *All assets* show their **NAV** in place of LTP.
+- Today's ₹ gain uses the same day-change rules as the rest of the app (`dayKnown`: a current quote / NAV with a real previous close, not stale, plausible move); when the previous close is unknown the row shows **—**, not ₹0. The ₹ values and the holding value blur under *Hide amounts*; LTP / NAV stays visible like on the Stocks screen.
+- On phones the list keeps extra space at the bottom so the last rows scroll clear of the floating **+** button. Rows from other column lists (family tiles, breadth) keep the one-line layout. Tests: `tests/heatcols.test.js`.
+
+## New in 3.11
+- The app is now called **MarketView** (top bar, menu, Home banner, start screen, sign-in and install screens, PDF headers and footers, page title, manifest `name` / `short_name`).
+- *Settings › App name* has two fields, **App name** (default MarketView) and **Subtitle** (default Dugar Family), with Save and Reset to default. Values are kept in `S.settings.appName` / `S.settings.appSub` inside `fp_state_v1`, so they sync and back up with the other settings. `js/appname.js` (`AppName.get` / `toSettings`) trims them, caps them at 30 characters and falls back to the default when empty; only non-default values are stored.
+- The start screen's golden letter-by-letter title now shows the name over the subtitle. It reads them from `fp_ui_hint` before the app loads, shrinks long text to fit and shortens the per-letter delay so any length finishes in time. PDFs get the values through `opts.appName` / `opts.appSub` (`PdfDocs.brandText`). Tests: `tests/appname.test.js`.
+
+## New in 3.10
+- Everything follows the colour theme you pick. The Home banner (`.mkt-hero`) now builds its background, title, family line, status, chart and underline from the theme (`--accent`, `--accent2`, `--card`, `--text`, `--gain`, `--loss`) instead of fixed navy and gold. Text stays readable in light, dark and High Contrast themes.
+- Hero cards (`.hero`, including the person and folder summary cards, which no longer use the person colour as background), KPI tiles `.k1`–`.k4` and the SIP box use theme colours. Gain/loss green and red keep their meaning, and person colours stay on avatars and bars.
+- PDFs: `PdfDocs.themeColors(accent, accent2)` turns the active theme's accents into the header band, table header, stripes, bars and footer colours. Light accents are darkened until white header text reaches 4.5:1, and it falls back to the classic blue/purple.
+- Version jumps from 3.05 to 3.10. The update check compares each dot-separated part as a number (`verNewer`), so 3.10 counts as newer than 3.05 on installed phones (`tests/themecolors.test.js`).
+
+## New in 3.03
+- Optional market cube portfolio face in *Settings › Behaviour*. When a person is selected, it combines all their folders and shows the total value plus today's (or last session's) gain amount and percentage. A selected folder shows that account. Off by default; respects Hide amounts.
+
+## New in 3.02
+- Removed the permanent **NEW** badge from Downloads.
+- The update screen identifies changes since the installed version and lists only newer releases.
+
+## New in 3.01
+- Signals › Chart patterns: 🕯️ Candlestick Patterns group (separate Bullish / Bearish tabs) with the playbook PDF rules: Hammer, Dragonfly doji, Bullish engulfing, Piercing line, Morning star, Three white soldiers; Shooting star, Gravestone doji, Bearish engulfing, Dark cloud cover, Evening star, Three black crows (`Signals.candleTest`, `Signals.CANDLES`).
+- Context per candle: 20 / 50 EMA touch, anchored VWAP from the 52-week low / high, 20-day support / resistance, daily RSI zone, RSI divergence, weekly RSI; ⭐ confluence; help card with the weekly RSI regime (bull 40–80 / bear 20–60).
+- 📶 RSI Signals group (Bullish / Bearish only, `Signals.rsiSignals`, `Signals.RSIS`): daily bullish / bearish RSI divergence; weekly 40–45 bull buy zone, ceiling break above 60, healthy 55–62 rising; weekly 53–62 bear ceiling turning down, breakdown below 38, oversold-trap warning (20–35 in a bear regime). Regime = last 20 weekly RSI values held ≥ 38 (bull) or ≤ 65 (bear).
+- 🗓️ Weekly Bearish Screener (Bearish tab): weekly close < 50W EMA, weekly RSI 53–62, weekly high ≥ 0.99 × 20W or 50W EMA, + weekly bearish engulfing / shooting star / dark cloud cover. Weekly bars built from the 1-year daily data, so the 50-week EMA is seeded from the first 50 weeks.
+- Candle hits are `soft`: they do not change the Suggestions verdict.
+- Published at https://brassberryeight.github.io/ (relay default ALLOWED_ORIGINS now includes it).
+
+## New in 2.21.0
+- Chart patterns split Bullish / Bearish / Neutral tabs (shared with one-day strategies).
+
+## New in 2.20.0
+
+- New Signals page (📐, in the menu, the More sheet, search and the side panel): Chart patterns and One-day strategies moved out of Reports; old Reports links and side-panel pins open it.
+- Faster scans: only the tab you pick is scanned (Nifty 100 no longer waits on every held stock), 4 chart batches at a time, results appear as each batch lands, and each stock's daily candles are kept on the device for the day, so a rescan the same day is almost instant. Nifty 100 tab: about 8 s instead of about 80 s on the public relay.
+- Mutual fund star rating: every fund gets ½ to 5 stars against its SEBI category peers (same plan, Growth option) on 1y / 3y / 5y return, rolling 1-year return and worst fall, with a one-line reason. 'Switch?' at 1½ stars or less. No stars when peers cannot load.
+- 💡 Suggestions (only when you press it): stock trend check (50 / 200-day averages, 52-week position, patterns) as Hold / Watch / Review, and better-rated funds in the same category for funds at 2 stars or less. Rule-based, not investment advice.
+- How the stars are worked out: `js/mfrating.js` ranks the fund against up to 15 peers of its category (from `data/mf-cats.json`, built by `tools/build_mf_cats.py` from AMFI NAVAll) using mfapi.in NAVs of the last ~5 years; weights 1y 20%, 3y 35%, 5y 20%, median rolling 1-year 15%, 3-year max drawdown 10% (missing measures re-weighted). The percentile maps to stars in half steps (top decile 5, bottom decile ½). An IDCW holding is rated on its Growth option. Own funds re-rated daily, peer measures kept 3 days.
+
+## New in 2.19.18
+- Principal auto-derived from maturity amount + rate (form fills it; Core.fdValue returns principalDerived/principal; holdingRow uses it).
+
+## New in 2.19.17
+- FD renewal pair (.fd-pair, .fd-old, .fd-renew 10% darker) and renewal info line on the earlier FD.
+- fdComplete(): OCR passes continue until rate, dates and money fields are found; solved rate snapped to 0.05.
+
+## New in 2.19.16
+- FD parse: maturity amount from the only currency (or paise) amount on Union Bank details sheets without the label; INR OCR slips normalised.
+
+## New in 2.19.15
+- FD OCR: extra binary (thr 80) pass for tinted tables; holder regex skips Branch/Nominee Name; `:` NAME ... Mobile No fallback.
+- `data/stock-codes.csv`: merged NSE + BSE code list (Name, NSE symbol, .NS, BSE code, BSE symbol, .BO, ISIN).
+
+## New in 2.19.14
+- `listedByName` strips broker suffixes (-EQ, EQUITY, RE.1, RS 2/-, (FV), tries the cleaned text as a symbol, and accepts a shortest-name match only between exactly two candidates.
+
+## New in 2.19.13
+- `Core.listedByName`: broker short names / squashed symbols resolve to one listed company (unique prefix or clear shortest match). Form placeholders no longer show Reliance codes.
+
+## New in 2.19.12
+- `js/bsemap.js` (BSE bhavcopy 2026-12-03: code|ISIN|ticker|name). `Core.listedInfo`, `Core.localStockSearch`; `yahooSymbol` gives BSE TICKER.BO for ISINs not on NSE and for 6-digit codes (Yahoo has no CODE.BO). Load-time migration fills `isin` / `bseCode` and fixes ISIN / ticker / name symbols (not `symbolManual`). Stock form search is local-first.
+
+## New in 2.19.11
+- On load, a stock whose symbol is an ISIN (or a name like `TRENT-EQTY`) and whose ISIN is in `ISIN_NSE` gets `symbol` = NSE symbol, `exchange` = NSE; the ISIN is kept in `h.isin`. A symbol the user typed (`symbolManual`) is never changed.
+- Stock form: NSE symbol (.NS), BSE code (.BO) and ISIN fields.
+
+## New in 2.19.10
+- **Built-in ISIN list:** `js/isinmap.js` (NSE EQUITY_L.csv, 2026-12-03) sets `window.ISIN_NSE`; `Core.yahooSymbol` maps an ISIN-only symbol to `<NSE symbol>.NS` with no network call. The online lookup (`resolveIsinTickers`) is now only the fallback.
+- **Storage full:** `saveCache` drops saved charts and keeps 10 days of candles, then retries, so the latest prices still persist.
+
+## New in 2.19.9
+- **ISIN-only stocks get prices:** `resolveIsinTickers` (after each refresh) looks up the Yahoo ticker for every stock whose symbol is just an ISIN (NSE first, else BSE), keeps it in `S.isinSym`, and `Core.yahooSymbol` prices the holding through it (`Core.setIsinMap`). Holdings are not rewritten, so statement re-imports still match. Misses are retried after 24 h.
+
+## New in 2.19.8
+- **Today's change after the close:** `Core.quoteIsCurrent` now counts a stale quote (refresh failed) when it carries the latest session's closing price (quoted at or after 15:25 IST). A stale quote from mid-session still adds nothing.
+- `fetchQuotesWeb` no longer marks a quote stale when NSE / BSE priced it in the last 30 minutes.
+
+## New in 2.19.6
+- **Charts show at once, then refresh.** The stock chart (`loadChart` in `stockDetailInto`) draws the last copy kept on the device (`CACHE.charts`, key `symbol|range`, newest 24 kept) and fetches fresh data behind it; a fresh copy (intraday: the quote refresh time, longer ranges: 6 h) is not fetched again. Fund NAV history and Stock Analysis keep the last result for the session and show it straight away.
+- **"Data as of" + source badge** under stock and fund charts and in Stock Analysis: Yahoo, Cached or mfapi.in, with the time of the last data point in IST (`chartSrcLine`).
+- **Loading and empty states:** `Charts.line(canvas, [], { loading: true })` draws "Loading chart…"; holdings Yahoo has no chart for (some SGBs, bonds, unlisted shares) and funds without a scheme show "No chart data" instead of an error.
+- **No duplicate requests:** `fetchQuote` and `chartFetch` share one in-flight request per symbol (and per symbol + range).
+- **Real day candles kept 60 days** (`CANDLE_DAYS`, was 8); a close-only quote keeps the open / high / low / volume already saved for that day.
+- **brassberry2 keeps its own data:** no `mv:` key prefix (same saved data as 2.13.17), IndexedDB `dugar_portfolio_vault` / `dugar_portfolio_keys`, service-worker cache `b2-web-` (only its own old `fp-web-v2.13.17` cache is removed).
+- Not included from the outside patch: direct NSE / BSE quote calls (the parsers they need didn't exist and nseindia.com blocks browser requests), and the broken `charts.js` rewrite.
 
 ## New in 2.19.5
 - **Gold 3D cube on the Home banner** (`heroCubeHtml` / `heroBind` / `heroPaint` in `js/app.js`, styles `.mh-cubebox` / `.mh-cube` / `.mc-face` in `css/app.css`). The bottom gold ticker strip (`.mh-tick`) is removed. The right-hand box is a CSS 3D cube (`perspective`, `preserve-3d`, `rotateX` in 90° steps, `translateZ(±h/2)`) with four metallic-gold faces: Nifty 50, Sensex, gold ₹/10 g, silver ₹/kg, each with level and today's change / % (dark green / dark red on gold). It turns to the next face every 3.5 s (`HERO_CUBE_MS`, ever-increasing step so it always rolls forward), pauses on hover, touch (resumes 2.5 s after), keyboard focus and a hidden tab. Only the front face is focusable / tappable; tapping opens that quote (`Market.openQuote`, gold / silver open the commodity sheet). Data, refresh and backoff are unchanged from 2.19.3 (`heroTickQuote`, `heroKick`); faces update their text in place, no re-render. Reduced motion or High Contrast (`heroReduced()`): `.static` = no rotation, the four faces as a 2 × 2 grid, all tappable.
@@ -231,7 +374,7 @@ Family portfolio tracker (stocks, MFs, FDs, PPF/EPF/NPS…). Static PWA: all dat
 - **Funds to confirm** card (highlighted) on Home and the Mutual funds screen: *Use* the suggestion or *Search* mfapi.in to pick once. Fund screen: *Change scheme* for a fund that came with a code.
 
 ## New in 2.10.0
-- **Downloads** (side menu entry marked NEW, *Settings › Downloads · PDF*, Home tile; `?tab=downloads`): one list of everything downloadable as a PDF, for *Whole family*, one person or one sub-folder, each with **⬇ PDF** and (where `navigator.canShare` supports files) **📤 Share**; **Download all** as one combined PDF or **All as ZIP** (separate PDFs). Items: whole family full profile (persons, sub-folders, brokers, net worth split by person and asset class, top holdings per person), each person's personal details and holdings (profile fields, IDs and bank / demat numbers masked to the last 4), mutual fund statement (scheme, folio no., units, NAV, avg NAV, invested, value, gain, gain %, XIRR, grouped person › folio, person subtotals, folio summary with fund house), FD statement (bank, FD no., holder, nominee, principal, rate, start, maturity, maturity value, value today, status / renewal instruction, bank-wise DICGC exposure, redeemed / renewed listed apart), stocks, other assets, all holdings, every report (net worth & returns, gainers / losers, volume, day range, 52-week, all-time high / low, non-performers, biggest holdings & concentration, events & dividends, new listings, not trading, insights, sector & industry, market cap, asset mix, FD ladder, income, tax view) and the Documents index (list only, files stay in the vault). Profile and documents items ask for the app PIN when one is set.
+- **Downloads** (*Settings › Downloads · PDF*, Home tile; `?tab=downloads`): one list of everything downloadable as a PDF, for *Whole family*, one person or one sub-folder, each with **⬇ PDF** and (where `navigator.canShare` supports files) **📤 Share**; **Download all** as one combined PDF or **All as ZIP** (separate PDFs). Items: whole family full profile (persons, sub-folders, brokers, net worth split by person and asset class, top holdings per person), each person's personal details and holdings (profile fields, IDs and bank / demat numbers masked to the last 4), mutual fund statement (scheme, folio no., units, NAV, avg NAV, invested, value, gain, gain %, XIRR, grouped person › folio, person subtotals, folio summary with fund house), FD statement (bank, FD no., holder, nominee, principal, rate, start, maturity, maturity value, value today, status / renewal instruction, bank-wise DICGC exposure, redeemed / renewed listed apart), stocks, other assets, all holdings, every report (net worth & returns, gainers / losers, volume, day range, 52-week, all-time high / low, non-performers, biggest holdings & concentration, events & dividends, new listings, not trading, insights, sector & industry, market cap, asset mix, FD ladder, income, tax view) and the Documents index (list only, files stay in the vault). Profile and documents items ask for the app PIN when one is set.
 - **PDF engine, fully offline:** `js/pdfdocs.js` (`window.PdfDocs`; node `require`) builds doc specs from the state (pure, tested) and renders them with vendored **jsPDF 2.5.2** (`lib/jspdf.umd.min.js`) + **jspdf-autotable 3.8.4** (`lib/jspdf.plugin.autotable.min.js`), loaded only when a PDF is made. `lib/pdf-fonts.js` embeds Poppins Regular / Bold (SIL OFL) subset to Latin + **₹** (U+20B9), so the rupee sign renders. Design: gradient header band in the current theme's `--accent` / `--accent2` (darkened if too light) with app name, title, person / scope and generation time (IST); coloured section headings; KPI cards; striped tables with coloured header row, person group rows, subtotal and total rows; gains green, losses red; masked IDs; footer with page *n of N*. Lakh / crore formatting via `Core.fmtINR / fmtShort`. ZIP = store-only writer with CRC-32 (no extra library). Files save with `Blob` + `a[download]` (Android Chrome: Downloads folder).
 - **Folio numbers for mutual funds:** `h.folio` on MF holdings. Import reads a *Folio / Folio No. / Folio Number* column (new mapping field) and CAS / RTA text (`Folio No: 1234567/89` lines apply to the schemes below them); the import review has a Folio column; sync updates it. Typed in the MF Add / Edit form. Shown on MF rows (`Folio … · units`), in each holder line of the fund sheet (*Folio not added* when missing) and in all MF PDFs. The same scheme in two folios stays two holdings (`Core.holdingKey` includes the folio).
 - **Angel One fund codes:** `js/mfcodes.js` (`window.MfCodes`). Morningstar ids (`/^0P[0-9A-Z]{8}$/`, also `F0000…`, optional `.BO`) in the symbol / ISIN / name column make the row a mutual fund (`d.msId`); MF ISINs `INF…` without a ticker too (ETFs with a ticker stay stocks). Scheme resolution: built-in list (`0P0001RK6R` → AMFI **152082** *HDFC Pharma and Healthcare Fund - Direct Plan - Growth Option*), remembered picks (`S.mfCodeMap`), the scheme name in the statement, or Yahoo search (`0P….BO` long name, e.g. *HDFC Pharma and Healthcare Dir Gr*, abbreviations expanded) → mfapi.in search → best Direct/Regular + Growth/IDCW match; when not sure the user picks once (*Funds to confirm* card / *Choose scheme*) and it is remembered. Until known the fund is valued at the statement price (`h.lastNav`). **One-time migration** on load moves such holdings from stocks to MF (units = qty, invested = qty × avg, id kept); untouched copy in `fp_state_v1_pre210`, notice with **Undo** on the Mutual funds screen (`settings.mfMig210`). NAV then comes from AMFI / mfapi.in; they no longer appear in *Not trading*.
@@ -246,7 +389,7 @@ Family portfolio tracker (stocks, MFs, FDs, PPF/EPF/NPS…). Static PWA: all dat
 - **Sign-in screen** whenever the app opens on a device with an account (replaces the PIN lock there), and again after 30 min in the background: User ID + password (one generic error), **fingerprint / Face ID** after *Turn on* (`Secure.bio` WebAuthn: the DEK is wrapped with a key from the PRF extension where the browser supports it, else with a non-extractable AES key kept in IndexedDB `dugar_portfolio_keys` behind the biometric check), *Forgot User ID?*, *Forgot password?*. **New device:** *I already have an account* → Google sign-in → profile + Drive copy → password → data replaces this device's (asks first when the device has holdings).
 - **Forgot User ID:** Google sign-in → profile file → User ID shown; *Email it to …* asks Google for `https://www.googleapis.com/auth/gmail.send` only then (incremental consent) and sends “Your Dugar Portfolio User ID” to that Gmail (`users.messages.send`, RFC 2822, UTF-8). **Forgot password:** Google sign-in → Drive copy → Recovery Key unwraps the DEK → new password (strength check) → key ring re-wrapped and the Drive copy re-sealed unchanged (same stamp); the old password stops working, the Recovery Key stays the same; fingerprint sign-in must be turned on again.
 - **Network:** Google hosts are called directly with `fetch` and the in-memory access token (about 1 h; never stored). `js/net.js` routes `accounts.google.com`, `*.googleapis.com`, `*.googleusercontent.com` direct only (never via r.jina.ai / rss2json / a custom proxy). `sw.js` never intercepts or caches them (cross-origin) and pre-caches the new JS files. There is no CSP meta tag in `index.html`, so nothing else to allow-list.
-- **Setting up Google sign-in:** In Google Cloud Console, open the project that owns the OAuth client ID in `js/config.js`; enable **Google Drive API** and **Gmail API**. For its OAuth consent screen (External), add the Gmail accounts that should use the app under **Audience / Test users** while publishing status is **Testing**. In the OAuth **Web application** client, add these exact **Authorised JavaScript origins** (scheme + host only, no path): `https://brassberrynine.github.io` and `https://brassberrythree-cpu.github.io`; add `http://localhost:8080` only for local testing. No redirect URI is needed for this token flow. The Pages deployments are under `/brassberry2/`, but Google origins must not include that path. The client ID is public, not a secret. A Google **“Access blocked”** screen usually means the signed-in account is not on the test-user list, the origin is missing, or the OAuth client belongs to a different project; adding another email to the app code will not resolve those Google Console settings. Google verification is needed before allowing general users and for Gmail-send scope approval.
+- **Setting up Google sign-in:** In Google Cloud Console, open the project that owns the OAuth client ID in `js/config.js`; enable **Google Drive API** and **Gmail API**. For its OAuth consent screen (External), add every Gmail account that should use the app under **Audience / Test users** while publishing status is **Testing**. In the OAuth **Web application** client, add these exact **Authorised JavaScript origins** (scheme + host only, no path): `https://brassberrynine.github.io`, `https://brassberrythree-cpu.github.io` and `https://brassberryeight.github.io`; add `http://localhost:8080` only for local testing. No redirect URI is needed for this token flow. The Pages deployments are under `/brassberry2/`, but Google origins must not include that path. The client ID is public, not a secret. A Google **“Access blocked”** screen usually means the signed-in account is not on the test-user list, the origin is missing, or the OAuth client belongs to a different project; adding another email to the app code will not resolve those Google Console settings. Google verification is needed before allowing general users and for Gmail-send scope approval.
 - **Limits:** Google tokens last about an hour and the GIS window opens only from a tap, so when the token has expired the quiet auto-upload waits (*waiting for Google sign-in · tap Sync now* in Account and the side menu) until the next tap on Sync now or the next sign-in. Data on the device itself is stored as before (browser storage, not encrypted at rest); the sign-in screen gates the app UI. Documents are synced only with *Include documents* on (large files make uploads slow). Drive keeps one current copy (no history).
 - Tests: `node tests/account.test.js` (User ID / Gmail / password rules, Recovery Key, key ring with password and Recovery Key, forgot-password re-wrap, envelope round trip and tamper / foreign-key refusal, sync decisions, Gmail RFC 2822 builder, Drive multipart body and appDataFolder query, config).
 

@@ -110,14 +110,97 @@
   }
 
   // ---------- symbols ----------
+  // 2.19.9: holdings imported with only an ISIN as their symbol are priced through the Yahoo ticker found for that ISIN
+  var ISIN_SYM = {};
+  function setIsinMap(m) { ISIN_SYM = m || {}; }
   function yahooSymbol(symbol, exchange) {
     if (!symbol) return '';
     var s = String(symbol).trim().toUpperCase().replace(/\s+/g, '');
+    if (ISIN_SYM[s] && /\.(NS|BO)$/.test(ISIN_SYM[s])) return ISIN_SYM[s];
+    if (/^IN[A-Z0-9]{9}\d$/.test(s)) { // 2.19.10: built-in NSE list (js/isinmap.js)
+      var G = typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : {});
+      if (G.ISIN_NSE && G.ISIN_NSE[s]) return String(G.ISIN_NSE[s]).toUpperCase() + '.NS';
+    }
+    if (/^IN[A-Z0-9]{9}\d$/.test(s)) { var b0 = bseByIsin(s); if (b0 && b0.ticker) return b0.ticker + '.BO'; } // 2.19.12: BSE-only -> TICKER.BO (Yahoo has no CODE.BO)
     if (/\.(NS|BO)$/.test(s) || s.indexOf('^') === 0) return s;
     if (/^(NSE|BSE):/.test(s)) { exchange = s.slice(0, 3); s = s.slice(4); }
     s = s.replace(/-EQ$|-BE$/, '');
-    if (/^\d{6}$/.test(s)) return s + '.BO'; // BSE scrip code
+    if (/^\d{6}$/.test(s)) { var bc = bseIdx().byCode[s]; return (bc && bc.ticker ? bc.ticker : s) + '.BO'; } // BSE scrip code -> Yahoo TICKER.BO (2.19.12)
     return s + ((exchange || 'NSE').toUpperCase() === 'BSE' ? '.BO' : '.NS');
+  }
+
+
+  // ---------- 2.19.12: built-in BSE list (js/bsemap.js) + NSE list (js/isinmap.js) ----------
+  var BSE_IDX = null;
+  function gl() { return typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : {}); }
+  function bseIdx() {
+    if (BSE_IDX) return BSE_IDX;
+    var G = gl(), byIsin = {}, byCode = {}, byTick = {}, all = [];
+    String(G.BSE_LIST || '').split(';').forEach(function (p) {
+      var f = p.split('|'); if (f.length < 4) return;
+      var o = { code: f[0], isin: f[1], ticker: f[2], name: f[3] };
+      byIsin[o.isin] = byIsin[o.isin] || o; byCode[o.code] = o; if (o.ticker) byTick[o.ticker] = byTick[o.ticker] || o; all.push(o);
+    });
+    var nseByIsin = G.ISIN_NSE || {}, nseSym = {};
+    Object.keys(nseByIsin).forEach(function (i) { nseSym[String(nseByIsin[i]).toUpperCase()] = i; });
+    BSE_IDX = { byIsin: byIsin, byCode: byCode, byTick: byTick, all: all, nse: nseByIsin, nseSym: nseSym };
+    return BSE_IDX;
+  }
+  function bseByIsin(isin) { return bseIdx().byIsin[String(isin || '').toUpperCase()] || null; }
+  // Everything the lists know about a stock, from an ISIN, NSE symbol, BSE code or BSE ticker:
+  // { isin, nse, bseCode, name, yahoo } (yahoo = NSE.NS when NSE-listed, else BSECODE.BO), or null
+  function listedInfo(v) {
+    var I = bseIdx(), s = String(v || '').trim().toUpperCase().replace(/\.(NS|BO)$/, '').replace(/^(NSE|BSE):/, '').replace(/-EQ$|-BE$/, '');
+    if (!s) return null;
+    var isin = /^IN[A-Z0-9]{9}\d$/.test(s) ? s : (/^\d{6}$/.test(s) && I.byCode[s] ? I.byCode[s].isin : (I.nseSym[s] || (I.byTick[s] ? I.byTick[s].isin : '')));
+    if (!isin) return null;
+    var b = I.byIsin[isin] || null, n = I.nse[isin] ? String(I.nse[isin]).toUpperCase() : '';
+    if (!b && !n) return null;
+    return { isin: isin, nse: n, bseCode: b ? b.code : '', name: b ? b.name : n, yahoo: n ? n + '.NS' : (b.ticker || b.code) + '.BO', bseTicker: b ? b.ticker : '' };
+  }
+  // 2.19.13: a short / broker name ('LARSEN & TOUBR', 'LARSENTOUBR', 'TATA CONSULTAN') -> listedInfo, only when exactly one
+  // listed company's name starts with it (letters and digits compared, 'LTD' etc. ignored); else null
+  function listedByName(v) {
+    var k = function (x, amp) {
+      var t = String(x || '').toUpperCase()
+        .replace(/\(FV.*$/, '').replace(/[-\s]*(EQTY|EQUITY|EQ)(\b|\d|-|\s|\/).*$/, '').replace(/(LTD|IND|INDUSTR)EQ.*$/, '$1')
+        .replace(/[-\s]+(RE|RS)\.?\s*\d.*$/, '').replace(/\s*\d+(\.\d+)?\s*\/-?.*$/, '').replace(/\s+(NEW|SHARES?)\b.*$/, '');
+      return t.replace(/&/g, amp).replace(/\b(LTD|LIMITED|THE)\b/g, '').replace(/[^A-Z0-9]/g, '');
+    };
+    var I = bseIdx(), best = null;
+    var sym = k(v, '&'); if (sym.length >= 2) { var li = listedInfo(sym); if (li) return li; } // 'BPCL EQUITY', 'ONGC-EQ-RS.5/-'
+    ['AND', ''].forEach(function (amp) {
+      if (best) return;
+      var q = k(v, amp); if (q.length < 3) return;
+      var hits = [];
+      for (var i = 0; i < I.all.length && hits.length < 6; i++) { var nm = k(I.all[i].name, amp); if (nm.indexOf(q) === 0) hits.push({ o: I.all[i], n: nm }); }
+      var ex = hits.filter(function (h) { return h.n === q; });
+      if (ex.length === 1) { best = ex[0].o; return; }
+      if (q.length < 6 || !hits.length) return;
+      hits.sort(function (x, y) { return x.n.length - y.n.length; });
+      // one match, or a clear shortest one (a cut-off broker name such as RELIANCE INDUS)
+      if (hits.length === 1 || (hits.length === 2 && hits[0].n.length <= q.length + 6 && hits[1].n.length > hits[0].n.length + 3)) best = hits[0].o;
+    });
+    return best ? listedInfo(best.isin) : null;
+  }
+  // instant offline company search over the BSE list (+ NSE symbols): best matches first
+  function localStockSearch(q, max) {
+    var I = bseIdx(), Q = String(q || '').trim().toUpperCase(); if (Q.length < 2) return [];
+    var words = Q.split(/\s+/), res = [];
+    I.all.forEach(function (o) {
+      var n = I.nse[o.isin] ? String(I.nse[o.isin]).toUpperCase() : '', nm = o.name.toUpperCase(), sc = 0;
+      if (n === Q || o.ticker === Q || o.code === Q || o.isin === Q) sc = 100;
+      else if (n.indexOf(Q) === 0 || o.ticker.indexOf(Q) === 0) sc = 60;
+      else if (nm.indexOf(Q) === 0) sc = 50;
+      else if (words.every(function (w) { return nm.indexOf(w) >= 0 || n.indexOf(w) >= 0; })) sc = 30;
+      if (!sc) return;
+      if (n) sc += 5;
+      res.push({ sc: sc, o: o, n: n });
+    });
+    res.sort(function (a, b) { return b.sc - a.sc || a.o.name.length - b.o.name.length; });
+    return res.slice(0, max || 12).map(function (r) {
+      return { symbol: r.n || r.o.ticker || r.o.code, yahoo: r.n ? r.n + '.NS' : (r.o.ticker || r.o.code) + '.BO', name: r.o.name, exchange: r.n ? 'NSE' : 'BSE', isin: r.o.isin, bseCode: r.o.code };
+    });
   }
 
   // ---------- FD ----------
@@ -159,10 +242,14 @@
     var span = mat - start;
     var elapsedYears = span > 0 ? totalYears * Math.max(0, Math.min(now, mat) - start) / span : 0;
     var rate = +fd.rate || 0, derived = false;
+    // 2.19.18: principal missing -> worked out from the receipt's maturity amount and the rate
+    var pDerived = false;
+    if (!(P > 0) && rate > 0 && +fd.maturityAmount > 0 && totalYears > 0) { P = Math.round(+fd.maturityAmount / fdAmountAt(1, rate, totalYears, comp)); pDerived = true; }
     if (!(rate > 0) && +fd.maturityAmount > P && P > 0) { var rr = fdSolveRate(P, +fd.maturityAmount, totalYears, comp); if (isFinite(rr)) { rate = rr; derived = true; } }
     var maturity = fdAmountAt(P, rate, totalYears, comp);
     var current = fdAmountAt(P, rate, elapsedYears, comp);
     return {
+      principalDerived: pDerived, principal: P,
       current: current,
       maturity: maturity,
       maturityDate: mat,
@@ -203,10 +290,15 @@
     return prevWeekdayKey(key);
   }
   function quoteIsCurrent(q, now) {
-    if (!q || q.stale) return false;
+    if (!q) return false;
     var t = realNum(+q.time) || realNum(+q.ts);
     if (!(t > 0)) return false;
-    return istDayKey(t) >= lastSessionKey(now);
+    var k = istDayKey(t), last = lastSessionKey(now);
+    if (k < last) return false;
+    if (!q.stale) return true;
+    // 2.19.8: a quote the latest refresh could not update still counts once it carries the session's closing price
+    // (quoted at or after 15:25 IST on the latest session): after the close that price is final, so today's change is real.
+    var m = new Date(t + 5.5 * 3600000); return k > last || m.getUTCHours() * 60 + m.getUTCMinutes() >= 925;
   }
   // NAV dates: mfapi "30-11-2026", AMFI "30-Nov-2026"
   var MON3 = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
@@ -277,7 +369,8 @@
     var prev = nav ? realNum(nav.prevNav) : NaN;
     var dm = (!isNaN(n) && navIsCurrent(nav, now)) ? dayMove(units, n, prev, 1, MF_DAY_PCT_MAX) : { change: 0, pct: 0, known: false };
     return {
-      price: isNaN(n) ? fileNav : n, hasPrice: !isNaN(n), priceSource: isNaN(n) ? (fileNav > 0 ? 'file' : 'cost') : 'nav', invested: invested, value: value,
+      price: isNaN(n) ? fileNav : n, prevClose: prev > 0 ? prev : NaN, // 3.14: previous NAV (today's per-unit move = price - prevClose when dayKnown)
+      hasPrice: !isNaN(n), priceSource: isNaN(n) ? (fileNav > 0 ? 'file' : 'cost') : 'nav', invested: invested, value: value,
       pnl: value - invested, pnlPct: invested ? ((value - invested) / invested) * 100 : 0,
       dayChange: dm.change,
       dayChangePct: dm.pct,
@@ -313,7 +406,7 @@
       sub = (h.folio ? 'Folio ' + h.folio + ' · ' : '') + fmtNum(h.units, 3) + ' units' + (h.sipActive ? ' · SIP · ' + (h.sipFrequency === 'weekly' ? 'weekly' : 'monthly') : (h.sipInstallment ? ' · SIP' : ''));
     } else if (h.type === 'fd') {
       var f = fdValue(h, asOf);
-      var fP = pnum(h.principal) || 0;
+      var fP = pnum(h.principal) || (f.principalDerived ? f.principal : 0);
       if (!isFinite(f.current)) f.current = fP;
       if (!isFinite(f.interestEarned)) f.interestEarned = f.current - fP;
       // 2.8.0: a matured FD is NOT closed automatically. It keeps counting in net worth at its maturity value
@@ -363,7 +456,44 @@
   function isBond(h) { return !!h && h.type === 'other' && h.subtype === 'bond'; }
   function isDebt(h) { return isSgb(h) || isBond(h); }
   function debtRedeemed(h) { return isDebt(h) && (h.debtStatus === 'redeemed' || h.debtStatus === 'closed'); }
-  function holdingInactive(h) { return fdInactive(h) || debtRedeemed(h); }
+  function holdingInactive(h) { return fdInactive(h) || debtRedeemed(h) || soldOut(h); }
+  // ---------- 4.01: buy more / sell a stock or fund, close an FD early (average-cost method) ----------
+  // Each trade is kept with the holding in h.txns: [{ t: 'buy' | 'sell' | 'close', qty, price, date, pnl, amount }], so
+  // it syncs like the rest. Holdings saved before 4.01 have no txns and work as before. A sell adds to h.realizedPnl
+  // (the field statements already import). Selling everything keeps the holding, marked soldOut (date), out of totals.
+  function heldUnits(h) { return h.type === 'mf' ? (+h.units || 0) : (+h.qty || 0); }
+  function soldOut(h) { return !!h && !!h.soldOut && (h.type === 'stock' || h.type === 'mf') && !(heldUnits(h) > 0); }
+  function avgCost(h) { var q = heldUnits(h); return h.type === 'mf' ? (q > 0 ? (+h.invested || 0) / q : 0) : (+h.avgPrice || 0); }
+  function rnd(v, d) { var f = Math.pow(10, d); return Math.round(v * f) / f; }
+  function tradeOk(h, qty, price) { return !!h && (h.type === 'stock' || h.type === 'mf') && h.position !== 'short' && +qty > 0 && +price > 0; }
+  function buyMore(h, qty, price, date) {
+    if (!tradeOk(h, qty, price)) return false;
+    qty = +qty; price = +price;
+    var q0 = heldUnits(h), cost = avgCost(h) * q0 + qty * price, q1 = rnd(q0 + qty, 6);
+    if (h.type === 'mf') { h.units = q1; h.invested = rnd(cost, 2); } else { h.qty = q1; h.avgPrice = rnd(cost / q1, 4); }
+    delete h.soldOut;
+    (h.txns = h.txns || []).push({ t: 'buy', qty: qty, price: price, date: date || '' });
+    return true;
+  }
+  function sellUnits(h, qty, price, date) {
+    if (!tradeOk(h, qty, price)) return null;
+    qty = +qty; price = +price;
+    var q0 = heldUnits(h); if (qty > q0 + 1e-9) return null;
+    var avg = avgCost(h), pnl = rnd((price - avg) * qty, 2), q1 = rnd(q0 - qty, 6);
+    if (q1 < 1e-9) q1 = 0;
+    if (h.type === 'mf') { h.units = q1; h.invested = rnd(avg * q1, 2); } else h.qty = q1;
+    h.realizedPnl = rnd((+h.realizedPnl || 0) + pnl, 2);
+    if (!q1) h.soldOut = date || isoDate(new Date());
+    (h.txns = h.txns || []).push({ t: 'sell', qty: qty, price: price, date: date || '', pnl: pnl });
+    return pnl;
+  }
+  function fdCloseEarly(h, date, amount) {
+    if (!h || h.type !== 'fd' || !(+amount > 0) || !date) return null;
+    var P = pnum(h.principal) || fdValue(h).principal || 0, gain = rnd(+amount - P, 2);
+    h.fdStatus = 'closed'; h.closedDate = date; h.closedEarly = 1; h.closeAmount = +amount; h.realizedPnl = gain;
+    (h.txns = h.txns || []).push({ t: 'close', date: date, amount: +amount, pnl: gain });
+    return gain;
+  }
   // "SGB" alone counts only with a year / series / gold / bond word after it (never "SGB Logistics Ltd")
   var SGB_NAME = /SOVEREIGN\s*GOLD|\bSOV\.?\s*GOLD\b|\bGOLD\s*BONDS?\b|\bSGBS?\b(?=.*(\d{2}|SERIES|\bSR\b|TRANCHE|GOLD|BOND))/i;
   var SGB_SYM = /^SGB[A-Z]{0,6}\d{2,4}[A-Z]{0,6}$/;
@@ -1319,6 +1449,37 @@
   }
 
   var LETTERHEAD = /\+91|\b(board|fax|tel|telephone|phone|mobile|mob|e-?mail|website|web\s*site|cin|gstin|address|pin\s*code|pincode)\b\s*(no\.?)?\s*[:.\-]|\bwww\.|\b[\w.]+@[\w-]+\.[a-z]{2,}\b|\b(road|marg|nagar|floor|tower|building|lane|chowk|naka|society|apartment|near|opp)\b.*\b(mumbai|delhi|kolkata|chennai|ahmedabad|surat|bengaluru|bangalore|pune|hyderabad|jaipur|pin)\b/i;
+  // 4.02: a section title ("Mutual funds (demat)", "Sovereign Gold Bond", "Fixed deposits", "Stocks") or a table header
+  // ("Name  Units  NAV  Value") -> 'mf' | 'sgb' | 'fd' | 'eq' ('hdr-eq' = a share table header); '' for any other line
+  function summarySection(line) {
+    var l = line.replace(/[|:]+/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!/\d/.test(l) && l.length <= 60) {
+      if (/^(demat\s+)?(mutual\s*funds?|funds?|mfs?)\b/i.test(l)) return 'mf';
+      if (/^(sovereign\s*gold\s*bonds?|sgbs?|gold\s*bonds?)\b/i.test(l)) return 'sgb';
+      if (/^(fixed\s*deposits?|fds?|bank\s*deposits?|deposits?)\b/i.test(l)) return 'fd';
+      if (/^(stocks?|equit(y|ies)|shares?|listed\s+shares?)\b/i.test(l)) return 'eq';
+    }
+    if (!/^(scheme\s*|scrip\s*|security\s*|instrument\s*|stock\s*|fund\s*|bank\s*)?(name|scheme|scrip|security|instrument|bank)\b/i.test(l) || /\d/.test(l.replace(/\b\d+\s*%/g, ''))) return '';
+    if (/\b(units?)\b/i.test(l) && /\bnav\b/i.test(l)) return 'mf';
+    if (/\b(principal|deposit\s*amount|maturity)\b/i.test(l)) return 'fd';
+    if (/\b(qty|quantity|shares)\b/i.test(l) && /\b(price|ltp|cmp|value|rate)\b/i.test(l)) return 'hdr-eq';
+    return '';
+  }
+  // 4.02: one row of a fixed-deposit table in a holdings summary: bank / name, principal, rate %, start and maturity dates
+  function summaryFdRow(work) {
+    var dRe = /\b(\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{2,4}|\d{4}-\d{2}-\d{2}|\d{1,2}[\s\-](?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[\s\-,]+\d{2,4})\b/gi;
+    var dates = (work.match(dRe) || []).map(function (x) { return isoDate(x); }).filter(Boolean).sort();
+    var w = work.replace(dRe, ' ');
+    var rateM = w.match(/(\d{1,2}(?:\.\d+)?)\s*%/), rate = rateM ? num(rateM[1]) : NaN;
+    if (rateM) w = w.replace(rateM[0], ' ');
+    var label = (w.split(/(?:\s|^)(?:rs\.?|₹|inr)?\s*-?[\d,]*\.?\d+(?:\s|$)/i)[0] || '').replace(/[,:;|]+/g, ' ').replace(/\s+/g, ' ').trim();
+    var amts = (w.replace(/(?:rs\.?|₹|inr)\s*/gi, ' ').match(/(?:^|\s)([\d,]*\.?\d+)(?=$|\s)/g) || []).map(function (x) { return num(x.trim()); }).filter(function (n) { return n >= 100; });
+    if (!label || !/[A-Za-z]/.test(label) || !amts.length || STOP[label.toUpperCase()]) return null;
+    if (isNaN(rate)) { var rs = (w.match(/(?:^|\s)(\d{1,2}\.\d{1,2})(?=$|\s)/) || [])[1]; rate = rs ? num(rs) : NaN; }
+    var principal = amts[0];
+    return { type: 'fd', symbol: '', name: label, isin: '', qty: 1, avgPrice: principal, invested: principal, ltp: null, value: amts.length > 1 ? amts[amts.length - 1] : principal,
+      rate: isNaN(rate) ? 0 : rate, date: dates[0] || '', maturityDate: dates.length > 1 ? dates[dates.length - 1] : '', exchange: '', position: 'long', memberName: '' };
+  }
   function parsePlainText(text) {
     var hr = parseHoldingReport(text);
     if (hr.length) return hr;
@@ -1336,10 +1497,14 @@
       var t = tableAuto(parseCSV(text, delim));
       if (t.drafts.length) return t.drafts;
     }
-    var out = [], curFolio = '';
+    var out = [], curFolio = '', section = '';
     lines.forEach(function (raw) {
       var line = raw.replace(/\u00a0/g, ' ').trim();
       if (!line || line.length > 300) return;
+      // 4.02: holdings summaries (Angel One and other brokers) list stocks, demat mutual funds, SGBs and FDs in one file:
+      // a section title or the table header (Units / NAV, Principal / Maturity) says what the rows below it are
+      var sec = summarySection(line);
+      if (sec) { section = sec === 'hdr-eq' ? 'eq' : sec; return; }
       // 2.10.0: CAS / RTA statements print 'Folio No: 1234567/89' above (or inside) each scheme's lines
       var fm = line.match(/\bfolio\s*(?:no\.?|number|#)?\s*[:\-]?\s*([0-9][0-9A-Z]*(?:\s*\/\s*[0-9A-Z]+)?)/i);
       if (fm) { curFolio = fm[1].replace(/\s+/g, ''); line = line.replace(fm[0], ' ').replace(/\b(PAN|KYC)\b.*$/i, '').trim(); if (!/[A-Za-z]{3}/.test(line) || !/\d/.test(line)) return; }
@@ -1350,6 +1515,10 @@
       var exch = /\bBSE\b/.test(line) ? 'BSE' : 'NSE';
       var isin = (line.match(ISIN_RE) || [])[1] || '';
       var work = line.replace(ISIN_RE, ' ');
+      if (section === 'fd' && !isin) { var fdr = summaryFdRow(work); if (fdr) out.push(fdr); return; }
+      // an SGB name carries its year / series ("GOI SGB 2031", "SGB 2028 Sr IV"): keep it in the label, not as the quantity
+      var sgbLabel = '', sgbM = (section === 'sgb' || SGB_NAME.test(work)) && work.match(/^(.*?\b(?:SGBS?|GOLD\s*BONDS?)\b(?:[\s\-]*(?:\d{4}(?:[\s\-]+\d{2,4})?|\d+(?:\.\d+)?%|SR\.?|SERIES|TRANCHE|[IVX]{1,5})\b)*)/i);
+      if (sgbM && sgbM[1]) { sgbLabel = sgbM[1].trim(); work = work.slice(sgbM[1].length); }
       // dates out of the way
       var dateM = work.match(/\b(\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{2,4}|\d{4}-\d{2}-\d{2}|\d{1,2}[\s\-](?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[\s\-,]+\d{2,4})\b/i);
       if (dateM) work = work.replace(dateM[0], ' ');
@@ -1359,7 +1528,7 @@
       var numsRaw = work.replace(/(?:rs\.?|₹|inr)\s*/gi, ' ').match(/(?:^|[\s,:@x×(])(-?[\d,]*\.?\d+)(?=$|[\s,)%])/g) || [];
       var nums = numsRaw.map(function (s) { return num(s.replace(/^[\s,:@x×(]/, '')); }).filter(function (n) { return !isNaN(n); });
       // label: the text before the first number
-      var labelPart = work.split(/(?:\s|^)(?:qty|quantity|@|-?[\d,]*\.?\d+(?:\s|$))/i)[0] || '';
+      var labelPart = sgbLabel || work.split(/(?:\s|^)(?:qty|quantity|@|-?[\d,]*\.?\d+(?:\s|$))/i)[0] || '';
       labelPart = labelPart.replace(/\b(buy|sell|short|long|nse|bse|eq|equity|shares?|of)\b/gi, ' ').replace(/[,:;|]+/g, ' ').replace(/\s+/g, ' ').trim();
       var bseCode = '';
       if (!labelPart && nums.length >= 2 && /^\d{6}$/.test(String(nums[0]))) { bseCode = String(nums.shift()); labelPart = bseCode; }
@@ -1391,7 +1560,10 @@
         date: dateM ? isoDate(dateM[0]) : '', position: short ? 'short' : 'long', memberName: ''
       };
       d.type = guessType(d);
-      var mc = MFC(); if (mc) mc.fixDraft(d, MF_MAP);
+      var mc = MFC();
+      if (section === 'mf' && !/\b(etf|bees)\b/i.test(labelPart)) { d.type = 'mf'; if (d.name && mc && mc.expandName) d.name = mc.expandName(d.name); }
+      if (section === 'sgb' && d.type === 'mf') d.type = 'stock';
+      if (mc) mc.fixDraft(d, MF_MAP);
       if (d.type === 'mf' && curFolio) d.folio = curFolio;
       out.push(d);
     });
@@ -1445,7 +1617,13 @@
   function validateBackup(obj) {
     if (!obj || typeof obj !== 'object') return 'Not a JSON object';
     var s = obj.state || obj;
-    if (!Array.isArray(s.members) || !Array.isArray(s.holdings)) return 'Missing members/holdings';
+    if (Array.isArray(obj.sections)) {
+      var known = ['portfolio', 'settings'];
+      if (obj.sections.some(function (x) { return known.indexOf(x) < 0; })) return 'Unknown backup section';
+      if (obj.sections.indexOf('portfolio') >= 0 && (!Array.isArray(s.members) || !Array.isArray(s.holdings))) return 'Missing members/holdings';
+      if (obj.sections.indexOf('settings') >= 0 && (!s.settings || typeof s.settings !== 'object' || Array.isArray(s.settings))) return 'Missing settings';
+      if (!obj.sections.length && !Array.isArray(obj.docs) && !obj.secure) return 'Backup has no data';
+    } else if (!Array.isArray(s.members) || !Array.isArray(s.holdings)) return 'Missing members/holdings';
     return null;
   }
 
@@ -2242,12 +2420,12 @@
     detectDelimiter: detectDelimiter, parseCSV: parseCSV, unwrapQuotedLines: unwrapQuotedLines, decodeText: decodeText, sniffFormat: sniffFormat, readImportBytes: readImportBytes, bestSheet: bestSheet, mapHeader: mapHeader, findHeaderRow: findHeaderRow, autoMapping: autoMapping,
     tableToDrafts: tableToDrafts, tableAuto: tableAuto, parsePlainText: parsePlainText, pdfItemsToLines: pdfItemsToLines,
     cleanSymbol: cleanSymbol, guessType: guessType, FIELD_ALIASES: FIELD_ALIASES,
-    isSgb: isSgb, isBond: isBond, isDebt: isDebt, debtRedeemed: debtRedeemed, holdingInactive: holdingInactive, debtKind: debtKind, sgbSeriesInfo: sgbSeriesInfo, sgbInterest: sgbInterest, sgbMaturityDate: sgbMaturityDate, bondCoupon: bondCoupon, sgbMetrics: sgbMetrics, bondMetrics: bondMetrics, toDebt: toDebt, undoDebt: undoDebt, reclassifyDebt: reclassifyDebt, hasDebt: hasDebt, couponText: couponText, SGB_RATE: SGB_RATE, SGB_NAME: SGB_NAME, BOND_FREQ: BOND_FREQ,
+    isSgb: isSgb, isBond: isBond, isDebt: isDebt, debtRedeemed: debtRedeemed, holdingInactive: holdingInactive, soldOut: soldOut, avgCost: avgCost, buyMore: buyMore, sellUnits: sellUnits, fdCloseEarly: fdCloseEarly, debtKind: debtKind, sgbSeriesInfo: sgbSeriesInfo, sgbInterest: sgbInterest, sgbMaturityDate: sgbMaturityDate, bondCoupon: bondCoupon, sgbMetrics: sgbMetrics, bondMetrics: bondMetrics, toDebt: toDebt, undoDebt: undoDebt, reclassifyDebt: reclassifyDebt, hasDebt: hasDebt, couponText: couponText, SGB_RATE: SGB_RATE, SGB_NAME: SGB_NAME, BOND_FREQ: BOND_FREQ,
     uid: uid, viewClass: viewClass, emptyState: emptyState, validateBackup: validateBackup, migrate: migrate, STATE_VERSION: STATE_VERSION, suggestOrganise: suggestOrganise, orgBase: orgBase, brokerCanon: brokerCanon, sameSource: sameSource,
     detectSource: detectSource, brokerLabels: brokerLabels, setCustomBrokers: setCustomBrokers, brokerKind: brokerKind, sheetMeta: sheetMeta, textMeta: textMeta, parseHoldingReport: parseHoldingReport, parseClientHoldingReport: parseClientHoldingReport, pickByPrice: pickByPrice, looksLikeClientHoldingReport: looksLikeClientHoldingReport, parseDematStatement: parseDematStatement, looksLikeHoldingStatement: looksLikeHoldingStatement, isinCheck: isinCheck, cleanSecName: cleanSecName, personNameGuess: personNameGuess, folderKindGuess: folderKindGuess, folderBrokerGuess: folderBrokerGuess,
     ENTITIES: ENTITIES, entityGuess: entityGuess, personKey: personKey, holdingKey: holdingKey, mergeDrafts: mergeDrafts, snapshotDiff: snapshotDiff,
-    parseNseQuote: parseNseQuote, parseBseHeader: parseBseHeader, parseBseSearch: parseBseSearch, parseBseSearchFull: parseBseSearchFull, needsCodes: needsCodes, parseIstStamp: parseIstStamp,
-    isIsin: isIsin, isCodeLike: isCodeLike, knownName: knownName, stockName: stockName, stockLabel: stockLabel, needsName: needsName, setNameMap: setNameMap, KNOWN_NAMES: KNOWN_NAMES,
+    parseNseQuote: parseNseQuote, parseBseHeader: parseBseHeader, parseBseSearch: parseBseSearch, listedInfo: listedInfo, listedByName: listedByName, localStockSearch: localStockSearch, parseBseSearchFull: parseBseSearchFull, needsCodes: needsCodes, parseIstStamp: parseIstStamp,
+    isIsin: isIsin, setIsinMap: setIsinMap, isCodeLike: isCodeLike, knownName: knownName, stockName: stockName, stockLabel: stockLabel, needsName: needsName, setNameMap: setNameMap, KNOWN_NAMES: KNOWN_NAMES,
     capOf: capOf, CAP_LARGE_LIST: CAP_LARGE.split(/\s+/).filter(Boolean), CAP_LABEL: CAP_LABEL, CAP_ORDER: CAP_ORDER, CAP_COLOR: CAP_COLOR, setMfMap: setMfMap, normFolio: normFolio,
     parseDemat: parseDemat, dematFields: dematFields, fmtDemat: fmtDemat, dematFromText: dematFromText, dematMeta: dematMeta, migrateDemat: migrateDemat,
     accountDetails: accountDetails, matchAccount: matchAccount, accountPlan: accountPlan, applyAccountPlan: applyAccountPlan, ACCOUNT_FIELDS: ACCOUNT_FIELDS, titleWords: titleWords,

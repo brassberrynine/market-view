@@ -20,6 +20,8 @@
     ['dmsans', 'DM Sans', 'Clean modern fintech', '"DP DM Sans", "DM Sans", system-ui, sans-serif'],
     ['outfit', 'Outfit', 'Friendly display type', '"DP Outfit", "Outfit", system-ui, sans-serif'],
     ['manrope', 'Manrope', 'Compact modern grotesk', '"DP Manrope", "Manrope", system-ui, sans-serif'],
+    ['rajdhani', 'Rajdhani', 'Techno, squared letters (Graphite Neon)', '"DP Rajdhani", "Rajdhani", "DP Inter", system-ui, sans-serif'],
+    ['jost', 'Jost', 'Light elegant geometric (Midnight Gold)', '"DP Jost", "Jost", "DP Inter", system-ui, sans-serif'],
     ['lora', 'Lora', 'Elegant serif', '"DP Lora", "Lora", Georgia, "Times New Roman", serif'],
     ['mono', 'JetBrains Mono', 'Monospace, numbers line up', '"DP JetBrains Mono", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace'],
     ['serif', 'Classic serif', 'Georgia / Times style', 'Georgia, "Times New Roman", "Noto Serif", serif'],
@@ -50,6 +52,7 @@
   ];
   var SIDE_TONES = [['', 'Follow theme'], ['light', 'Light'], ['dark', 'Dark']];
   var SIDEBARS = [['full', 'Expanded', 'Icons with labels'], ['rail', 'Icon rail', 'Slim icons only, labels on hover']];
+  var CARVED = [['', 'Off', 'Title as the theme draws it'], ['on', 'Carved title', 'Name pressed out of the surface, soft light shadows']]; // 3.16
 
   function find(list, v) { for (var i = 0; i < list.length; i++) if (list[i][0] === v) return list[i]; return list[0]; }
   function valid(list, v) { return find(list, v || '')[0]; }
@@ -57,7 +60,7 @@
   function sanitize(st) {
     if (!st || typeof st !== 'object') return false;
     var changed = false;
-    [['font', FONTS], ['pattern', PATTERNS], ['cardStyle', STYLES], ['corners', CORNERS], ['sideTone', SIDE_TONES]].forEach(function (k) {
+    [['font', FONTS], ['pattern', PATTERNS], ['cardStyle', STYLES], ['corners', CORNERS], ['sideTone', SIDE_TONES], ['carved', CARVED]].forEach(function (k) {
       if (st[k[0]] === undefined) return;
       var v = valid(k[1], typeof st[k[0]] === 'string' ? st[k[0]] : '');
       if (v !== st[k[0]]) { st[k[0]] = v; changed = true; }
@@ -74,10 +77,11 @@
       cardStyle: valid(STYLES, st.cardStyle),
       corners: valid(CORNERS, st.corners),
       sideTone: valid(SIDE_TONES, st.sideTone),
-      sidebar: st.sidebar === 'rail' ? 'rail' : 'full'
+      sidebar: st.sidebar === 'rail' ? 'rail' : 'full',
+      carved: valid(CARVED, st.carved)
     };
   }
-  var api = { FONTS: FONTS, PATTERNS: PATTERNS, STYLES: STYLES, CORNERS: CORNERS, SIDE_TONES: SIDE_TONES, SIDEBARS: SIDEBARS, find: find, sanitize: sanitize, appearance: appearance };
+  var api = { FONTS: FONTS, PATTERNS: PATTERNS, STYLES: STYLES, CORNERS: CORNERS, SIDE_TONES: SIDE_TONES, SIDEBARS: SIDEBARS, CARVED: CARVED, find: find, sanitize: sanitize, appearance: appearance };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.ThemeOpts = api;
 })(typeof window !== 'undefined' ? window : null);

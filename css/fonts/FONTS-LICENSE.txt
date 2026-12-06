@@ -20,3 +20,8 @@ SIL Open Font License 1.1 (https://openfontlicense.org), bundled so Settings > T
 - Source Sans 3 (Paul D. Hunt, Adobe)            sourcesans3-latin-var.woff2
 - Mukta (Ek Type)                                mukta-latin-400/600/700.woff2, mukta-devanagari-400/600/700.woff2
 - Noto Sans Devanagari (Google)                  notosansdevanagari-latin-var.woff2, notosansdevanagari-devanagari-var.woff2
+
+3.15: Latin subsets from Google Fonts (https://fonts.google.com), under the SIL Open Font License 1.1
+(https://openfontlicense.org), bundled so the Graphite Neon and Midnight Gold themes work offline:
+- Rajdhani (Indian Type Foundry)                 rajdhani-latin-500.woff2, rajdhani-latin-600.woff2
+- Jost (Owen Earl, indestructible type*)         jost-latin-var.woff2

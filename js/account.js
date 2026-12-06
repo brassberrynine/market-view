@@ -135,7 +135,7 @@
   function clear() { store().removeItem(ACC_KEY); }
 
   // ---------- fingerprint / Face ID login on this device ----------
-  var KDB = 'dugar_marketview_keys';
+  var KDB = 'dugar_portfolio_keys';
   function kdb() {
     return new Promise(function (res, rej) {
       if (!root.indexedDB) return rej(new Error('IndexedDB not available'));

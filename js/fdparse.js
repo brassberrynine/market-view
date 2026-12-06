@@ -156,8 +156,11 @@
     return best;
   }
   function holderOf(s) {
-    var re = /(name\s*of\s*(?:the\s*)?(?:depositor|holder|customer|applicant|investor)s?|depositor'?s?\s*name|customer\s*name\s*(?:\/\s*s|\(s\)|s)?|account\s*holder(?:'?s)?(?:\s*name)?|first\s*holder|\bname)\b[ \t]*[:\-]?[ \t]*(?:\d\s*[).]\s*)?[\/|]?[ \t]*([A-Za-z][A-Za-z .!]{2,45})/i;
-    var m = re.exec(s); if (!m) return '';
+    var re = /(name\s*of\s*(?:the\s*)?(?:depositor|holder|customer|applicant|investor)s?|depositor'?s?\s*name|customer\s*name\s*(?:\/\s*s|\(s\)|s)?|account\s*holder(?:'?s)?(?:\s*name)?|first\s*holder|(?<!(?:branch|nominee|bank|father'?s?|mother'?s?|spouse|scheme|product)\s{0,3})\bname)\b[ \t]*[:\-]?[ \t]*(?:\d\s*[).]\s*)?[\/|]?[ \t]*([A-Za-z][A-Za-z .!]{2,45})/i;
+    var m = re.exec(s);
+    // label column read apart from the values (Union Bank 'FIXED DEPOSIT DETAILS'): first ': NAME ... Mobile No' line
+    if (!m) { var c = /^[ \t]*[:;][ \t]*([A-Z][A-Z .]{3,45}?)[ \t]+(?:mobile|nominee|customer|cif|branch)\b/im.exec(s); if (c) m = [c[0], '', c[1]]; }
+    if (!m) return '';
     var n = m[2].replace(/\s+\d\s*\).*$/, '').replace(/\s{2,}.*$/, '').replace(/\b(mode|cif|scheme|mobile|address|nominee|branch|joint|relation|pan|date|dob|age|customer|id|no)\b.*$/i, '').replace(/!/g, 'I').trim();
     return n.split(' ').length >= 2 || n.length >= 4 ? n : '';
   }
@@ -172,10 +175,18 @@
       if (!r.bank) { var gb = flat.match(/\b([A-Z][A-Za-z]{2,20}(?:\s+[A-Z][A-Za-z]{1,20}){0,2}\s+Bank(?:\s+of\s+[A-Z][a-z]+)?)\b/); if (gb && !/^(the|your|our|nominee|branch)\b/i.test(gb[1])) r.bank = gb[1]; } }
     r.maturityAmount = findAmount(s, MAT_LABEL);
     // table read column by column (labels first, values later): the only amount written with INR / Rs / ₹
-    if (!(r.maturityAmount > 0) && MAT_LABEL.test(flat)) {
+    // 2.19.16: OCR slips around the currency ('1NR', 'INR1085320.00', '1085320,00')
+    var fx = flat.replace(/\b[1lI|]NR\b/g, 'INR').replace(/\b(INR|Rs\.?|₹)\s*(?=\d)/gi, '$1 ').replace(/(INR |Rs\.? |₹ )(\d{4,}),(\d{2})(?!\d)/gi, '$1$2.$3');
+    if (!(r.maturityAmount > 0) && (MAT_LABEL.test(flat) || (/fixed\s*deposit\s*details|maturity|dric[\s-]*dep|reinvest/i.test(flat) && !PRIN_LABEL.test(flat)))) {
+      flat = fx;
       var cur = amountsIn(maskNonAmounts(flat)).filter(function (a) { return a.cur; });
       var distinct = cur.map(function (a) { return a.v; }).filter(function (v, k, arr) { return arr.indexOf(v) === k; });
       if (distinct.length === 1) r.maturityAmount = distinct[0];
+      // currency word lost: the one amount written with paise (1085320.00); phone / account numbers have none
+      if (!(r.maturityAmount > 0)) {
+        var pz = (flat.match(/(?<![\d.,])\d{1,3}(?:,\d{2,3})*\.\d{2}(?![\d.])|(?<![\d.,])\d{4,9}\.\d{2}(?![\d.])/g) || []).map(function (x) { return parseFloat(x.replace(/,/g, '')); }).filter(function (v, k, arr) { return v >= 1000 && arr.indexOf(v) === k; });
+        if (pz.length === 1) r.maturityAmount = pz[0];
+      }
     }
     // principal: same rules, with the maturity / interest amounts taken out first
     var noMat = s.replace(new RegExp(MAT_LABEL.source + '[^\\n\\d]{0,25}(rs\\.?|inr|₹)?\\s*[\\d,]+(\\.\\d+)?', 'ig'), function (m) { return blank(m); })
@@ -248,6 +259,8 @@
     if (r.principal > 0 && r.maturityAmount > 0 && r.maturityAmount / r.principal > 3) delete r.principal;   // 2.8.1: a stray number, not the principal
     // rate from amounts when the receipt did not show it
     if (!r.rate && r.principal > 0 && r.maturityAmount > r.principal && r.startDate && r.maturityDate) r.rate = solveRate(r.principal, r.maturityAmount, (r.maturityDate - r.startDate) / (365 * DAYMS), cmp);
+    // 2.19.17: banks quote rates in steps of 0.05 – a solved 6.69 is the printed 6.7 (day-count rounding)
+    if (r.rate > 0 && r.principal > 0 && r.maturityAmount > 0) { var r5 = Math.round(r.rate * 20) / 20; if (Math.abs(r5 - r.rate) <= 0.025) r.rate = +r5.toFixed(2); }
     if (r.rate > 20) delete r.rate;
     // principal missing on the receipt: work it out from maturity amount + rate + tenure (bank style: full periods compounded,
     // leftover days simple). Editable in the form.

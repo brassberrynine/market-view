@@ -8,7 +8,8 @@
  *   NCDEX (ncdex.com), IBJA (ibjarates.com) -> relay as raw HTML / CSV, then the second public relay (allorigins)
  * Google hosts (accounts.google.com, *.googleapis.com: 2.9.0 account sync in js/gdrive.js) are never relayed.
  * A custom proxy prefix (e.g. the user's own Cloudflare Worker) is tried first when set.
- * All requests go through a small queue: max 2 in flight, spacing between starts,
+ * All requests go through a small queue: 2.20.0 per-lane limits (public relay 2 in flight as before; direct mfapi.in /
+ * own proxy up to 6 / 8, so fund NAVs no longer wait behind the relay), spacing between starts,
  * per-relay requests-per-minute budget, 429 cooldown, in-memory cache + in-flight dedupe.
  */
 (function () {
@@ -38,13 +39,13 @@
 
   // ---------- rate limiting ----------
   var LANES = {
-    relay: { perMin: 18, spacing: 400, hits: [], coolUntil: 0 },
-    rss: { perMin: 8, spacing: 1500, hits: [], coolUntil: 0 },
-    relay2: { perMin: 10, spacing: 1500, hits: [], coolUntil: 0 },
-    custom: { perMin: 120, spacing: 50, hits: [], coolUntil: 0 },
-    direct: { perMin: 120, spacing: 50, hits: [], coolUntil: 0 }
+    relay: { perMin: 18, spacing: 400, hits: [], coolUntil: 0, max: 2, busy: 0 },
+    rss: { perMin: 8, spacing: 1500, hits: [], coolUntil: 0, max: 1, busy: 0 },
+    relay2: { perMin: 10, spacing: 1500, hits: [], coolUntil: 0, max: 1, busy: 0 },
+    custom: { perMin: 120, spacing: 50, hits: [], coolUntil: 0, max: 8, busy: 0 },
+    direct: { perMin: 120, spacing: 50, hits: [], coolUntil: 0, max: 6, busy: 0 }
   };
-  var MAX_INFLIGHT = 2, inflight = 0, queue = [], lastStart = 0, GAP = 150, timer = null;
+  var MAX_INFLIGHT = 10, inflight = 0, queue = [], lastStart = 0, GAP = 60, timer = null;
   function laneWait(l, now) {
     var L = LANES[l];
     L.hits = L.hits.filter(function (t) { return now - t < 60000; });
@@ -59,11 +60,13 @@
     var now = Date.now(), soonest = Infinity;
     for (var i = 0; i < queue.length && inflight < MAX_INFLIGHT; i++) {
       var job = queue[i];
+      var L = LANES[job.lane];
+      if (L.busy >= L.max) continue; // this lane is full: a later job on another lane may still start
       var w = Math.max(laneWait(job.lane, now), lastStart + GAP - now);
       if (w <= 0) {
         queue.splice(i, 1); i--;
-        inflight++; lastStart = now; LANES[job.lane].hits.push(now);
-        job.run().then(job.res, job.rej).then(function () { inflight--; pump(); });
+        inflight++; L.busy++; lastStart = now; L.hits.push(now);
+        (function (LL) { job.run().then(job.res, job.rej).then(function () { inflight--; LL.busy--; pump(); }); })(L);
       } else soonest = Math.min(soonest, w);
     }
     if (queue.length && soonest !== Infinity && inflight < MAX_INFLIGHT) timer = setTimeout(pump, Math.max(30, soonest));

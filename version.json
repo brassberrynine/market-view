@@ -1,12 +1,245 @@
 {
-  "version": "2.19.5",
+  "version": "4.06",
   "notes": [
-    "Home banner: the gold ticker strip at the bottom is gone. The box on the right is now a gold 3D cube that turns every few seconds to show Nifty 50, Sensex, gold (₹ per 10 g) and silver (₹ per kg), each with today's change in green or red. Point at it or hold a finger on it to stop it turning, and tap a face to open that quote. Prices keep updating by themselves.",
-    "The \"Dugar MarketView\" name in the banner is now gold, with a shine running across the letters and a gold line drawing under it.",
-    "Holdings: new Folders view (and sorting by Folder) groups everything by name and sub-folder. Each one starts closed and shows just its totals; tap it (or the › arrow) to open it, and the arrow turns down. Expand all / Collapse all is at the top, and the app remembers which ones you left open.",
-    "If your phone is set to reduce motion, or with the High Contrast theme, the cube doesn't turn: all four prices show together in a small grid, and the name stays plain gold."
+    "New: Check & fix records (Menu › 🛠️ Check & fix records, also under Family). It checks every record and lists each fix with a tick box: mutual funds or SGBs saved as shares move to their own section, missing NSE symbol / ISIN filled from the NSE list, missing AMFI scheme codes from the fund list, missing BSE codes looked up online, and rows with no buy price or no price source shown for a hand edit. Nothing changes until you tap Apply, only ticked fixes run, and Undo works afterwards."
   ],
   "history": [
+    {
+      "version": "4.06",
+      "notes": [
+        "New: Check & fix records (Menu › 🛠️ Check & fix records, also under Family). It checks every record and lists each fix with a tick box: mutual funds or SGBs saved as shares move to their own section, missing NSE symbol / ISIN filled from the NSE list, missing AMFI scheme codes from the fund list, missing BSE codes looked up online, and rows with no buy price or no price source shown for a hand edit. Nothing changes until you tap Apply, only ticked fixes run, and Undo works afterwards."
+      ]
+    },
+    {
+      "version": "4.05",
+      "notes": [
+        "Re-importing a summary now also moves an SGB that an earlier import saved as a share, even when its quantity and price did not change."
+      ]
+    },
+    {
+      "version": "4.04",
+      "notes": [
+        "Holdings Summary import fix: mutual funds now get their scheme code from the fund list saved in the app the moment you tap Review, so they are no longer skipped while the online stock search is still running.",
+        "Re-importing a summary that earlier saved an SGB as a stock now moves that row to SGBs."
+      ]
+    },
+    {
+      "version": "4.03",
+      "notes": [
+        "‘Delete all data on this device’ moved from the main Settings page into Settings › Privacy, backup & restore, at the bottom under Danger zone, next to the backup buttons. It still asks twice before deleting."
+      ]
+    },
+    {
+      "version": "4.02",
+      "notes": [
+        "Holdings Summary PDFs (Angel One and other brokers): stocks go to Stocks, the Units / NAV table to Mutual Funds (Direct / Regular and Growth / IDCW kept, so ‘Find codes’ picks the right AMFI scheme), Sovereign Gold Bonds to SGBs and fixed-deposit rows to FDs. Before, everything landed in Stocks.",
+        "Seven new themes in Settings › Theme › New themes: Mint Neu, Frost Glass, Graphite Glow, Clay Icons, Neon Ring, Lavender Dusk and Charcoal Gold. Each restyles buttons (pill shape, glow on hover, pressed look), chips, toggles, tabs, cards and icon tiles. Gains stay green and losses red; fonts work offline; the default theme is unchanged.",
+        "This site (hellorajiv1008.github.io) now runs the full current app (it was on 2.9.0); your saved data stays as it is.",
+        "Project documents for developers in docs/ (product, design, architecture, data, APIs, setup, testing, debugging)."
+      ]
+    },
+    {
+      "version": "4.01",
+      "notes": [
+        "Eight new themes in Settings › Theme (built for 3.16, first released here): Forest Leaf, Vision Cream, Neu Teal, Pearl Glow, Lilac Docs, Ocean Glass, Sage Productive and Orix, all with light, soft shadows. Gains stay green and losses red; fonts work offline.",
+        "New “Carved title” option (Settings › Theme › Font): the app name looks pressed out of the surface. Off by default; the default theme is unchanged.",
+        "Buy more and Sell on a stock or mutual fund (open the holding): quantity / units, price / NAV and date. Buy more updates the average cost; Sell records realised P&L = (sell price − average cost) × quantity. Selling everything closes the holding and keeps it under Sold holdings with its trades.",
+        "Fixed deposits: Close / sell early records the date and the amount received; realised gain = amount received − principal.",
+        "Each holding keeps its buy / sell history (synced with the rest of your data). Realised P&L shows in the holding and in Reports › Realised.",
+        "Themes and Settings are grouped in blocks that open on a tap (New themes, Older themes, All colour themes; Settings groups).",
+        "Long holdings lists (Holdings, Stocks, Funds, FDs, Home folders, each folder in the Folders view) show a few rows in a short box you can scroll; the side arrow shows the full list and taps again to close it.",
+        "New items carry a small orange “new” dot until you open or use them once."
+      ]
+    },
+    {
+      "version": "3.15",
+      "notes": [
+        "Five new themes in Settings › Theme: Wallet Night (slate-navy stacked cards with a vivid orange glow), Coral Teal (coral header, white cards, teal buttons, amber badges), Lavender Soft (soft 3D lavender with purple cards and coral round buttons), Graphite Neon (charcoal panels with mint and amber glowing lines) and Midnight Gold (blue-black with a golden glow, mountain ridge and thin gold numbers).",
+        "Each new theme brings its own colours, card shape, shadows, background glow and font (Montserrat, Roboto, Poppins, and new Rajdhani and Jost, which are also in the font list). Gains stay green and losses red, and everything works offline."
+      ]
+    },
+    {
+      "version": "3.14",
+      "notes": [
+        "Home › Top holdings now shows what you invested in each holding (Inv ₹…) next to its current value and share; for FDs this is the principal.",
+        "Home % change list: the right side now shows three lines for today: the price move per share (e.g. +₹3.00), the % change and your total ₹ gain or loss. Heatmap tiles and the Stocks and Mutual funds lists show the per-share / per-unit move too."
+      ]
+    },
+    {
+      "version": "3.13",
+      "notes": [
+        "Faster start: the app now loads only what the first screen needs, so Home and your latest saved prices appear sooner, and fresh prices start loading right away.",
+        "Reports, Signals, PDFs and Excel downloads, statement import, FD scanning and the other screens load the first time you open them (a brief “Loading…” the first time). Everything still works offline."
+      ]
+    },
+    {
+      "version": "3.12",
+      "notes": [
+        "Home % change list now shows each stock's LTP and today's gain in ₹ (overall P&L in ₹ in Overall mode)."
+      ]
+    },
+    {
+      "version": "3.11",
+      "notes": [
+        "App is now called MarketView. Settings › App name lets you change the name and the line under it (Dugar Family)."
+      ]
+    },
+    {
+      "version": "3.10",
+      "notes": [
+        "Colours now follow the theme you pick: the Home banner (name, family line, market status and chart), the summary cards, the coloured tiles and the SIP box all change with your theme, including light, dark and High Contrast.",
+        "PDF downloads use your theme's colours for the header, section titles, table rows and bars, and keep the header text easy to read."
+      ]
+    },
+    {
+      "version": "3.05",
+      "notes": [
+        "Backup and restore now support selecting portfolio data, settings, documents and the API-key vault; restores can keep unchecked sections unchanged and offer an encrypted safety copy first.",
+        "Optional daily or weekly local snapshots can be restored in the app. Delete all data now requires two confirmations."
+      ]
+    },
+    {
+      "version": "3.04",
+      "notes": [
+        "Downloads now includes advanced options for selecting documents, choosing a custom export name and setting a version label. The selected version is shown in PDF footers and is remembered for the next export."
+      ]
+    },
+    {
+      "version": "3.03",
+      "notes": [
+        "Optional market cube portfolio face: when a person is selected, shows their combined account value and today's (or last session's) gain in rupees and percent. It is off by default and respects Hide amounts."
+      ]
+    },
+    {
+      "version": "3.02",
+      "notes": [
+        "Downloads no longer carries a permanent NEW badge.",
+        "The update screen labels changes since the installed version and lists only releases newer than that version."
+      ]
+    },
+    {
+      "version": "3.01",
+      "notes": [
+        "Signals › Chart patterns: new 🕯️ Candlestick Patterns group, kept in separate Bullish and Bearish tabs. Bullish: Hammer, Dragonfly doji, Bullish engulfing, Piercing line, Morning star, Three white soldiers. Bearish: Shooting star, Gravestone doji, Bearish engulfing, Dark cloud cover, Evening star, Three black crows. Each uses the exact rule from the Candlestick, RSI & VWAP playbook, on the latest true daily candle.",
+        "Each candle row shows where it formed: 📍 at the 20 / 50-day EMA, the anchored VWAP (from the 52-week low or high) or 20-day support / resistance, plus the RSI zone, RSI divergence and the weekly RSI. ⭐ Confluence when location + RSI divergence + the VWAP side all agree. A help card explains every pattern and the weekly RSI regime (bull 40–80, bear 20–60).",
+        "Signals › Chart patterns: new 📶 RSI Signals group, also split Bullish / Bearish (Wilder RSI 14). Bullish: bullish RSI divergence, weekly 40–45 buy zone in a bull regime, RSI breaking above 60 (bear ceiling broken), healthy uptrend 55–62 with RSI rising. Bearish: bearish RSI divergence, weekly bear ceiling 53–62 turning down, bull-regime breakdown below 38, and a ⚠ warning when RSI is 20–35 in a bear regime (an oversold trap, not a buy).",
+        "Bearish tab: 🗓️ Weekly Bearish Screener (weekly close below the 50-week EMA, weekly RSI 53–62, weekly high touching the 20 / 50-week EMA, plus a weekly bearish engulfing, shooting star or dark cloud cover).",
+        "Single candles and the weekly screener do not change the Hold / Watch / Review trend verdict in Suggestions; they are listed as extra points.",
+        "The app now runs at brassberryeight.github.io (copy of brassberry2 2.21.0 with these changes)."
+      ]
+    },
+    {
+      "version": "2.21.0",
+      "notes": [
+        "Signals: chart patterns are now split into Bullish and Bearish tabs (plus Neutral while a symmetrical triangle or flat channel has not broken out), the same way the one-day strategies are."
+      ]
+    },
+    {
+      "version": "2.20.0",
+      "notes": [
+        "New Signals page (📐, in the menu, the More sheet, search and the side panel): Chart patterns and One-day strategies moved out of Reports; old Reports links and side-panel pins open it.",
+        "Faster scans: only the tab you pick is scanned (Nifty 100 no longer waits on every held stock), 4 chart batches at a time, results appear as each batch lands, and each stock's daily candles are kept on the device for the day, so a rescan the same day is almost instant. Nifty 100 tab: about 8 s instead of about 80 s on the public relay.",
+        "Mutual fund star rating: every fund gets ½ to 5 stars against its SEBI category peers (same plan, Growth option) on 1y / 3y / 5y return, rolling 1-year return and worst fall, with a one-line reason. 'Switch?' at 1½ stars or less. No stars when peers cannot load.",
+        "💡 Suggestions (only when you press it): stock trend check (50 / 200-day averages, 52-week position, patterns) as Hold / Watch / Review, and better-rated funds in the same category for funds at 2 stars or less. Rule-based, not investment advice."
+      ]
+    },
+    {
+      "version": "2.19.18",
+      "notes": [
+        "FD principal missing: it is now worked out from the maturity amount and the rate and filled into the Principal box straight away (marked as worked out, edit it if your receipt shows another figure). FDs already saved without a principal are calculated the same way in the list, totals and net worth."
+      ]
+    },
+    {
+      "version": "2.19.17",
+      "notes": [
+        "FD renewal shown as a pair: the earlier FD on top with its renewal (auto-renewed on, new rate, new principal, new maturity amount and date), and the renewed FD right below it on a 10% darker background, so the two are easy to tell apart.",
+        "Stronger FD scan: the scanner keeps making more passes (dark-text-only, thresholded, sparse text) until the rate, dates and the principal or maturity amount are all found, instead of stopping once any five fields are found. A rate worked out from the amounts is set to the bank's 0.05 step (6.69 -> 6.7)."
+      ]
+    },
+    {
+      "version": "2.19.16",
+      "notes": [
+        "FD scan: Union Bank 'Fixed Deposit Details' now also fills the maturity amount (INR 10,85,320.00) and the principal worked out from it, even when the scanner does not read the 'Maturity Amount' label. OCR slips like 1NR, INR1085320.00 or 1085320,00 are understood."
+      ]
+    },
+    {
+      "version": "2.19.15",
+      "notes": [
+        "FD scan: Union Bank 'Fixed Deposit Details' PDFs (light-blue table) fill again: maturity amount, tenure, maturity date, interest rate, start date and the principal (calculated). The scanner now also reads the page with dark text only, which the tinted table needs.",
+        "FD scan: the holder is the depositor's name, not the branch name (GUWAHATI MAIN); 'Branch Name' / 'Nominee Name' are no longer taken as the holder.",
+        "data/stock-codes.csv: every listed stock with Name, NSE symbol, Yahoo NSE (.NS), BSE code, BSE symbol, Yahoo BSE (.BO) and ISIN (4,768 rows, NSE + BSE lists of 2026-12-03)."
+      ]
+    },
+    {
+      "version": "2.19.14",
+      "notes": [
+        "Broker statement names are read better: endings like -EQ, EQUITY, EQ RE.1, RS 2/-, 10/- and (FV are ignored, and short names that are really symbols (BPCL EQUITY, ONGC-EQ-RS.5/-, MRPL-EQUITY) are found too. Checked against the family's Mehta holdings: with ISIN 160 of 190 match (the other 30 are delisted / suspended and not listed on BSE today); by name alone 145 match, all to the same company as their ISIN.",
+        "A cut-off name is only matched when one company clearly fits (e.g. HINDUSTAN CO is left alone, it could be Hindustan Copper or Hindustan Construction)."
+      ]
+    },
+    {
+      "version": "2.19.13",
+      "notes": [
+        "Fix: stocks saved with a broker's short name or symbol (e.g. LARSEN & TOUBR / LARSENTOUBR, RELIANCE INDUS, TATA CONSULTAN) and no ISIN now find their company in the built-in list, so they get the right NSE symbol (LT), BSE code (500510), BSE symbol and ISIN and their price. A name is matched only when one company clearly fits.",
+        "The stock form shows the codes already known, and its empty boxes now say what goes in them (6-digit number, BSE symbol, 12-character ISIN) instead of Reliance's codes, which looked like every stock had the same symbol."
+      ]
+    },
+    {
+      "version": "2.19.12",
+      "notes": [
+        "Prices for every share: a stock on NSE is fetched as SYMBOL.NS (e.g. RELIANCE.NS) and a stock listed only on BSE as its BSE symbol .BO (e.g. ANDHRAPET.BO; Yahoo has no data for code.BO such as 500012.BO, so a 6-digit BSE code is turned into its BSE symbol). A built-in BSE list (about 4,600 shares with code, ISIN and name) fills each stock's ISIN and BSE code by itself and fixes symbols that were an ISIN, a BSE ticker or a short name.",
+        "Search company in the stock form is now instant: it looks in the built-in list first (name, NSE symbol, BSE code or ISIN) and only asks Yahoo when nothing matches. Picking a result fills NSE symbol, BSE code and ISIN.",
+        "Every stock now shows its codes together (on its screen and in the stock form): NSE symbol, Yahoo NSE (SYMBOL.NS), BSE code (number, e.g. 500325), BSE symbol, Yahoo BSE (SYMBOL.BO, e.g. RELIANCE.BO) and ISIN."
+      ]
+    },
+    {
+      "version": "2.19.11",
+      "notes": [
+        "Stocks imported with an ISIN or a name as their symbol (for example INE002A01018 or TRENT-EQTY) now get their real NSE symbol automatically, so Yahoo finds their price (RELIANCE.NS instead of INE002A01018.NS).",
+        "The stock form has separate fields: NSE symbol (.NS), BSE code (.BO) and ISIN. If only the BSE code is filled, the BSE price is used."
+      ]
+    },
+    {
+      "version": "2.19.10",
+      "notes": [
+        "Prices for stocks imported with only an ISIN now come straight away: the app carries NSE's own ISIN-to-symbol list (about 2,600 shares), so it no longer has to look each one up online.",
+        "When the phone's storage for this site is full, the app drops saved charts and old candles instead of losing the latest prices."
+      ]
+    },
+    {
+      "version": "2.19.9",
+      "notes": [
+        "Stocks imported with only an ISIN (no NSE symbol) now get live prices and today's change: the app finds the NSE ticker for each ISIN once and remembers it."
+      ]
+    },
+    {
+      "version": "2.19.8",
+      "notes": [
+        "Today's change is back after market close: when a price refresh fails after the close, the last known closing price still counts toward today's change.",
+        "A fresh NSE / BSE price no longer shows as \"old\" when Yahoo Finance could not be reached."
+      ]
+    },
+    {
+      "version": "2.19.7",
+      "date": "2026-12-03",
+      "notes": [
+        "Pulling down on any screen now refreshes prices and keeps you on that same screen. Before, on screens like Stocks or Mutual funds the browser reloaded the whole app and you landed back on Home.",
+        "If the app does reload (for example after an update), it reopens the screen you were on instead of Home.",
+        "About (Menu › About) now shows what's new in this version, with earlier updates under \"Earlier updates\"."
+      ]
+    },
+    {
+      "version": "2.19.6",
+      "date": "2026-12-03",
+      "notes": [
+        "Charts open faster: a price chart you opened before shows straight away from the copy kept on this device, then quietly updates in the background.",
+        "Under every stock and fund chart there's now a small line saying where the data came from (Yahoo, Cached or mfapi.in) and how recent it is (\"Data as of 3 Dec, 3:29 pm IST\"). Stock Analysis shows the same.",
+        "While a chart is loading you see \"Loading chart…\" instead of a blank box. Holdings with no chart (some SGBs, bonds, unlisted shares, funds without a chosen scheme) say \"No chart data\" instead of an error.",
+        "The same share is no longer fetched twice at once when several screens ask for it, so prices come in quicker and fewer requests fail.",
+        "Real day candles (open, high, low, close, volume) are now kept for 60 days instead of 8, and a later close-only price no longer wipes a day's full candle.",
+        "This copy (brassberry2) keeps its own saved data and its own offline files, separate from MarketView."
+      ]
+    },
     {
       "version": "2.19.4",
       "notes": [

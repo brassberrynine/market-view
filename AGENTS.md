@@ -2,6 +2,8 @@
 
 ## Project overview
 
+- Read `docs/` first for context: PRD, DESIGN, ARCHITECTURE, DATA, API, PLAN, SETUP, FEATURES, SECURITY, INTEGRATIONS, TESTING, DEBUGGING. Keep them in step with the code when a change affects them.
+
 - This repository is Dugar Portfolio, a static Progressive Web App for an Indian family portfolio.
 - It uses plain HTML, CSS, JavaScript, browser APIs, vendored libraries, and a Cloudflare relay. There is no build system or npm package manifest.
 - The app is loaded from `index.html`; JavaScript script order is significant.
@@ -12,7 +14,7 @@
 
 - `index.html` is the application shell and defines script load order.
 - `css/app.css` contains the shared UI styles.
-- `js/app.js` owns application state, UI, screen rendering, forms, save/load, network refresh, and PWA behavior.
+- `js/app.js` (core: `APP_VERSION`, storage, network, script loader) and `js/app/*.js` (since 3.13, one file per screen / feature) own application state, UI, screen rendering, forms, save/load, network refresh, and PWA behavior. They are classic scripts sharing top-level globals (the former IIFE body); `index.html` loads only the start-up files, and `js/app/lazy.js` loads the other groups on demand (`LAZY`, `need()`, stub functions).
 - `js/core.js` contains shared state migration and pure portfolio, date, FD, holding, and formatting logic.
 - `js/analytics.js`, `js/fdparse.js`, `js/fdocr.js`, `js/fdgroup.js`, `js/gsearch.js`, `js/mfcodes.js`, and `js/pdfdocs.js` are focused browser/Node-compatible modules.
 - `js/account.js`, `js/secure.js`, `js/gdrive.js`, `js/config.js`, `js/vault.js`, `js/net.js`, and `js/livedata.js` handle account security, sync, local documents, and network integrations.
@@ -52,6 +54,7 @@
 ## PWA and release changes
 
 - When adding or moving a local JS/CSS/image/font/PDF asset used by the app shell, add it to `SHELL` in `sw.js`.
+- Code that Home or start-up needs goes in a start-up file listed in `index.html`. Other screens go in on-demand files registered in `LAZY` in `js/app/lazy.js`; start-up code must reach them through `need(group)` or a stub in `lazy.js`, never by calling them directly before they load.
 - Keep `APP_VERSION` in `js/app.js`, `VERSION` in `sw.js`, and `version.json.version` synchronized.
 - Add concise release notes to `version.json` for released-version changes.
 - Cross-origin price, NAV, news, Google, Drive, and Gmail requests must continue to be network-only and must not be intercepted or cached by `sw.js`.

@@ -4,7 +4,7 @@
  * The PIN is stored only as a salted SHA-256 hash (PBKDF2 when available) in state.settings.pin. */
 (function () {
   'use strict';
-  var DB_NAME = 'dugar_marketview_vault', DB_VER = 1, dbp = null;
+  var DB_NAME = 'dugar_portfolio_vault', DB_VER = 1, dbp = null;
   function db() {
     if (dbp) return dbp;
     dbp = new Promise(function (res, rej) {

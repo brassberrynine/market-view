@@ -1,0 +1,89 @@
+/* Dugar MarketView 4.06 - Check & fix records. Pure helpers, browser (window.RecordCheck) and Node (module.exports).
+ *   scan(S, ctx)  -> [{ key, kind, hid, title, detail, fix, auto }]  every record problem found, one per fix
+ *       kind: 'mf'     a mutual fund saved as a share          -> moves to Mutual funds   (ctx.MFC.stockIsMf / toMf)
+ *             'sgb'    a Sovereign Gold Bond saved as a share  -> moves to SGBs           (ctx.C.debtKind / toDebt)
+ *             'sym'    share with an ISIN but no NSE symbol     -> symbol from ctx.isinNse
+ *             'isin'   share with an NSE symbol but no ISIN     -> ISIN from ctx.isinNse (reverse)
+ *             'mfcode' fund without an AMFI scheme code         -> code from ctx.mfByIsin(isin) / ctx.mfByName(name)
+ *             'bse'    share without a BSE code                 -> looked up online after Apply (auto: false)
+ *             'noprice' / 'nocost'  rows with no price or no buy cost -> shown only, edit by hand (fix: null)
+ *   apply(S, items, ctx) -> { done: n, online: [hid] }  applies only the items passed in (the ticked ones)
+ */
+(function (root) {
+  'use strict';
+  function num(v) { var n = +v; return isFinite(n) ? n : 0; }
+  function up(s) { return String(s || '').trim().toUpperCase(); }
+  function okIsin(s) { return /^IN[A-Z0-9]{9}\d$/.test(up(s)); }
+  function sym(s) { return up(s).replace(/\s+/g, '').replace(/^(NSE|BSE):/, '').replace(/\.(NS|BO)$/, '').replace(/-(EQ|BE)$/, ''); }
+  function isOpen(h) {
+    if (!h || h.closedDate || h.status === 'unlisted' || h.status === 'delisted') return false;
+    if (/redeem|closed|sold/i.test(String(h.fdStatus || h.debtStatus || ''))) return false;
+    if (h.type === 'mf') return num(h.units) > 0 || (!('units' in h) && num(h.invested) > 0);
+    if ('qty' in h) return num(h.qty) > 0;
+    return true;
+  }
+  function label(h) { return String(h.name || h.symbol || h.isin || h.schemeCode || 'Holding').trim(); }
+  var revCache = null, revSrc = null;
+  function reverse(map) {
+    if (revSrc === map && revCache) return revCache;
+    var r = {}; Object.keys(map || {}).forEach(function (i) { var s = map[i]; if (s && !r[s]) r[s] = i; });
+    revSrc = map; revCache = r; return r;
+  }
+
+  function scan(S, ctx) {
+    ctx = ctx || {};
+    var C = ctx.C, MFC = ctx.MFC, map = ctx.isinNse || {}, rev = reverse(map), out = [];
+    var folder = ctx.folder || function () { return ''; };
+    (S && S.holdings || []).forEach(function (h) {
+      if (!isOpen(h)) return;
+      var nm = label(h), where = folder(h.memberId), base = { hid: h.id, name: nm, where: where };
+      function add(kind, title, detail, fix, auto) { out.push(Object.assign({ key: kind + ':' + h.id, kind: kind, title: title, detail: detail, fix: fix, auto: auto !== false }, base)); }
+      if (h.type === 'stock') {
+        if (MFC && MFC.stockIsMf && MFC.stockIsMf(h, ctx.listed)) { add('mf', nm + ' is a mutual fund saved as a share', 'Move to Mutual funds (units ' + num(h.qty) + ')', 'Move to Mutual funds'); return; }
+        if (C && C.debtKind && C.debtKind(h) === 'sgb') { add('sgb', nm + ' is a Sovereign Gold Bond saved as a share', 'Move to SGBs (' + num(h.qty) + ' units)', 'Move to SGBs'); return; }
+        var s = sym(h.symbol), i = up(h.isin);
+        if (okIsin(i) && map[i] && (!s || s === i || s !== map[i] && !rev[s] && !/^\d{6}$/.test(s))) add('sym', nm + ': NSE symbol missing', 'ISIN ' + i + ' → NSE ' + map[i], 'Set NSE symbol ' + map[i]);
+        else if (!okIsin(i) && s && rev[s]) add('isin', nm + ': ISIN missing', 'NSE ' + s + ' → ISIN ' + rev[s], 'Set ISIN ' + rev[s]);
+        if (!/^\d{6}$/.test(String(h.bseCode || '').trim()) && (okIsin(i) || s)) add('bse', nm + ': BSE code missing', 'Looked up online after Apply', 'Find BSE code online', false);
+        if (!(num(h.avgPrice) > 0) && !(num(h.invested) > 0)) add('nocost', nm + ': no buy price', 'Add the buy price by hand (Edit)', null);
+        if (!(num(h.lastPrice) > 0) && !(num(h.manualPrice) > 0) && !s && !okIsin(i)) add('noprice', nm + ': no price source', 'No symbol or ISIN to price it', null);
+      } else if (h.type === 'mf') {
+        if (!String(h.schemeCode || '').trim()) {
+          var hit = (okIsin(h.isin) && ctx.mfByIsin ? ctx.mfByIsin(h.isin) : null) || (ctx.mfByName ? ctx.mfByName(h.name) : null);
+          if (hit) add('mfcode', nm + ': AMFI scheme code missing', 'Code ' + hit.schemeCode + ' · ' + hit.schemeName, 'Set code ' + hit.schemeCode);
+          else add('mfcode', nm + ': AMFI scheme code missing', 'No match in the fund list. Use Find codes in Mutual funds', null);
+        }
+        if (!(num(h.invested) > 0)) add('nocost', nm + ': no invested amount', 'Add the invested amount by hand (Edit)', null);
+      }
+    });
+    return out;
+  }
+
+  function apply(S, items, ctx) {
+    ctx = ctx || {};
+    var C = ctx.C, MFC = ctx.MFC, map = ctx.isinNse || {}, rev = reverse(map), res = { done: 0, online: [], moved: [] };
+    items.forEach(function (it) {
+      if (!it.fix) return;
+      var idx = -1; (S.holdings || []).some(function (x, i) { if (x.id === it.hid) { idx = i; return true; } return false; });
+      if (idx < 0) return;
+      var h = S.holdings[idx];
+      if (it.kind === 'mf' && h.type === 'stock' && MFC && MFC.toMf) {
+        res.moved.push(JSON.parse(JSON.stringify(h)));
+        var m = MFC.toMf(h, ctx.mfMap || {});
+        if (!m.schemeCode) { var hit = (okIsin(m.isin) && ctx.mfByIsin ? ctx.mfByIsin(m.isin) : null) || (ctx.mfByName ? ctx.mfByName(m.name) : null); if (hit) { m.schemeCode = String(hit.schemeCode); if (!m.name || m.name.length < 6) m.name = hit.schemeName; } }
+        S.holdings[idx] = m; res.done++;
+      } else if (it.kind === 'sgb' && h.type === 'stock' && C && C.toDebt) { if (C.toDebt(h, 'sgb')) res.done++; }
+      else if (it.kind === 'sym' && map[up(h.isin)]) { h.symbol = map[up(h.isin)]; if (!h.exchange) h.exchange = 'NSE'; res.done++; }
+      else if (it.kind === 'isin' && rev[sym(h.symbol)]) { h.isin = rev[sym(h.symbol)]; res.done++; }
+      else if (it.kind === 'mfcode' && h.type === 'mf') {
+        var f = (okIsin(h.isin) && ctx.mfByIsin ? ctx.mfByIsin(h.isin) : null) || (ctx.mfByName ? ctx.mfByName(h.name) : null);
+        if (f) { h.schemeCode = String(f.schemeCode); if (!h.name || h.name.length < 6) h.name = f.schemeName; res.done++; }
+      } else if (it.kind === 'bse') res.online.push(h.id);
+    });
+    return res;
+  }
+
+  var api = { scan: scan, apply: apply };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.RecordCheck = api;
+})(typeof window !== 'undefined' ? window : globalThis);
