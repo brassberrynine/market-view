@@ -1,9 +1,15 @@
 {
-  "version": "4.11",
+  "version": "4.12",
   "notes": [
-    "Importing a holdings summary that has no buy prices (closing value ÷ quantity) no longer overwrites the buy prices you saved: the sync updates quantity and today's price only."
+    "Check & fix records: SGBs with missing or wrong grams (1 unit = 1 g) or no issue price are listed."
   ],
   "history": [
+    {
+      "version": "4.12",
+      "notes": [
+        "Check & fix records: SGBs with missing or wrong grams (1 unit = 1 g) or no issue price are listed."
+      ]
+    },
     {
       "version": "4.11",
       "notes": [

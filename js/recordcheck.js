@@ -83,6 +83,12 @@
         if (!(num(h.lastPrice) > 0) && !(num(h.manualPrice) > 0) && !s && !okIsin(i)) add('noprice', nm + ': no price source', 'No symbol or ISIN to price it', null);
       } else if (h.type === 'other' && h.subtype === 'bond' && /^GOI$/.test(up(h.name || h.symbol).replace(/\s+/g, ''))) {
         add('sgb', nm + ' is a Sovereign Gold Bond saved as a bond', 'Move to SGBs (' + num(h.qty) + ' units)', 'Move to SGBs');
+      } else if (h.type === 'other' && h.subtype === 'sgb') {
+        // 4.12: 1 SGB unit = 1 gram; a price per gram far from gold's (₹5,000-₹40,000) means the grams were read wrong
+        var g = num(h.qty), val = num(h.currentValue) || g * (num(h.manualPrice) || num(h.lastPrice));
+        if (!(g > 0)) add('nocost', nm + ': grams missing', 'Enter the grams (1 SGB unit = 1 g) by Edit', null);
+        else if (val > 0 && (val / g < 5000 || val / g > 40000)) add('nocost', nm + ': grams look wrong (' + g + ' g)', 'Value ₹' + Math.round(val) + ' = ₹' + Math.round(val / g) + ' a gram. Check the grams by Edit', null);
+        if (!(num(h.issuePrice) > 0) && !(num(h.avgPrice) > 0) && !(num(h.invested) > 0)) add('nocost', nm + ': no issue price', 'Add the issue price per gram by Edit', null);
       } else if (h.type === 'mf') {
         if (!String(h.schemeCode || '').trim()) {
           var hit = (okIsin(h.isin) && ctx.mfByIsin ? ctx.mfByIsin(h.isin) : null) || (ctx.mfByName ? ctx.mfByName(h.name) : null);
