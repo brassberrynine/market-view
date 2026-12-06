@@ -99,9 +99,6 @@
         if (name !== 'MarketView' || sub !== 'Dugar Family') { fill(el.querySelector('.splash-l1'), name, 12); fill(el.querySelector('.splash-l2'), sub, 14); }
         if (total > 22) el.style.setProperty('--step', Math.round(70 * 22 / total) + 'ms');
         el.setAttribute('aria-label', name + ' · ' + sub);
-        // 4.07: Settings › App name › Start screen title replaces the FACTOR 68 lettering image
-        var cov = clean(h.appCover, 'FACTOR 68'), f68 = document.querySelector('.splash-f68');
-        if (f68 && cov !== 'FACTOR 68') { var t = document.createElement('div'); t.className = 'splash-f68 splash-f68t'; t.textContent = cov; var cn = Array.from(cov).length; if (cn > 11) t.style.setProperty('--fit', Math.max(0.4, 11 / cn).toFixed(3)); f68.parentNode.replaceChild(t, f68); }
       } catch (e) { }
     })();
     </script>

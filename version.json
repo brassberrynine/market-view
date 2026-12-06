@@ -1,13 +1,13 @@
 {
-  "version": "4.07",
+  "version": "4.08",
   "notes": [
-    "Settings › App name now also changes the big FACTOR 68 lettering on the start screen (new field: Start screen title). Leave it empty for FACTOR 68."
+    "Start screen: FACTOR 68 stays fixed; the two lines under it follow Settings › App name (name and subtitle) and update right after Save."
   ],
   "history": [
     {
-      "version": "4.07",
+      "version": "4.08",
       "notes": [
-        "Settings › App name now also changes the big FACTOR 68 lettering on the start screen (new field: Start screen title). Leave it empty for FACTOR 68."
+        "Start screen: FACTOR 68 stays fixed; the two lines under it follow Settings › App name (name and subtitle) and update right after Save."
       ]
     },
     {

@@ -2929,6 +2929,3 @@ html.dark .mf-stars .st.h { background: linear-gradient(90deg, #f2a900 50%, rgba
 .rf-row{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border:1px solid var(--line,rgba(127,127,127,.25));border-radius:10px;cursor:pointer}
 .rf-row input{margin-top:3px;width:18px;height:18px;flex:none}.rf-row.rf-info{opacity:.8;cursor:default}.rf-dot{width:18px;text-align:center;flex:none}
 .rf-t{display:flex;flex-direction:column;gap:2px;min-width:0}.rf-t small{color:var(--muted,#888);font-size:12px}.rf-t small.rf-fix{color:var(--accent,#4f7cff)}
-/* 4.07: custom start screen title in place of the FACTOR 68 image */
-.splash-f68t { width: 92%; overflow: visible; text-align: center; white-space: nowrap; font-family: Cinzel, "Trajan Pro", "Cormorant Garamond", "Palatino Linotype", Palatino, Georgia, serif; font-weight: 400; letter-spacing: .08em; text-transform: uppercase; line-height: 1;
-  font-size: calc(10cqw * var(--fit, 1)); color: #8a7350; background: linear-gradient(180deg, #a68b5e, #6f5a3a 70%, #4f3f28); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 2px 2px rgba(0,0,0,.75)); }
