@@ -39,7 +39,7 @@ function uploadNow(stamp) {
 function applyRemote(obj, env) {
   try { localStorage.setItem(STATE_KEY + '_pre_sync', JSON.stringify(S)); } catch (e) { }
   var st = obj && obj.state; if (!st || !st.members) throw new Error('The Drive copy has no portfolio data');
-  S = C.migrate(JSON.parse(JSON.stringify(st))); if (window.FdGroup) FdGroup.migrateFds(S); C.setCustomBrokers(S.customBrokers || []); C.setExtraHolidays(S.settings && S.settings.extraHolidays); S.names = S.names || {}; C.setNameMap(S.names); S.isinSym = S.isinSym || {}; C.setIsinMap(S.isinSym);
+  S = C.migrate(JSON.parse(JSON.stringify(st))); try { var an = JSON.parse(localStorage.getItem('fp_app_name') || 'null'); if (an && +an.t > (+(S.settings || {}).appNameT || 0)) { S.settings.appNameT = an.t; if (an.appName) S.settings.appName = an.appName; else delete S.settings.appName; if (an.appSub) S.settings.appSub = an.appSub; else delete S.settings.appSub; } } catch (e) { } // 4.13: a newer App name on this device survives a Drive download if (window.FdGroup) FdGroup.migrateFds(S); C.setCustomBrokers(S.customBrokers || []); C.setExtraHolidays(S.settings && S.settings.extraHolidays); S.names = S.names || {}; C.setNameMap(S.names); S.isinSym = S.isinSym || {}; C.setIsinMap(S.isinSym);
   mfReclassify(null, true); setTimeout(function () { ensureMfCodes(); }, 1500);
   memberFilter = ''; personFilter = ''; clsFilter = '';
   try { localStorage.setItem(STATE_KEY, JSON.stringify(S)); } catch (e) { toast('Could not save: device storage is full'); }

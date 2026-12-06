@@ -1,9 +1,15 @@
 {
-  "version": "4.12",
+  "version": "4.13",
   "notes": [
-    "Check & fix records: SGBs with missing or wrong grams (1 unit = 1 g) or no issue price are listed."
+    "App name: saves on Save, on Enter or when you leave the box (Android keyboard no longer swallows the Save tap); a Drive sync keeps your newer name."
   ],
   "history": [
+    {
+      "version": "4.13",
+      "notes": [
+        "App name: saves on Save, on Enter or when you leave the box (Android keyboard no longer swallows the Save tap); a Drive sync keeps your newer name."
+      ]
+    },
     {
       "version": "4.12",
       "notes": [

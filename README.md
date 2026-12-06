@@ -1,4 +1,4 @@
-# Dugar MarketView (web app) v4.12
+# Dugar MarketView (web app) v4.13
 
 **Dugar MarketView** · Dugar Family
 
@@ -6,6 +6,9 @@ Family portfolio tracker (stocks, MFs, FDs, PPF/EPF/NPS…). Static PWA: all dat
 
 ## Project documents
 [PRD](docs/PRD.md) · [Design](docs/DESIGN.md) · [Architecture](docs/ARCHITECTURE.md) · [Data](docs/DATA.md) · [APIs](docs/API.md) · [Plan](docs/PLAN.md) · [Setup](docs/SETUP.md) · [Features](docs/FEATURES.md) · [Security](docs/SECURITY.md) · [Integrations](docs/INTEGRATIONS.md) · [Testing](docs/TESTING.md) · [Debugging](docs/DEBUGGING.md)
+
+## New in 4.13
+- App name saves on Save, on Enter, or when you leave the box. On Android the Save tap no longer gets lost when the keyboard closes. A Drive sync keeps your newer name.
 
 ## New in 4.12
 - Check & fix records: SGBs with missing or wrong grams (1 unit = 1 g) or no issue price are listed.

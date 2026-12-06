@@ -56,7 +56,7 @@
  * 4.05: import fix (js/app/import.js).
  * 4.04: import fix only (js/app/import.js).
  * 4.03: Delete all data moved into Privacy, backup & restore (no new files). */
-var VERSION = 'b2-web-v4.12';
+var VERSION = 'b2-web-v4.13';
 var SHELL = [
   './', 'index.html', 'manifest.webmanifest',
   'css/app.css', 'css/themes2.css', 'css/kits-2-18.css', 'css/kits-3-15.css', 'css/kits-3-16.css', 'css/kits-4-02.css', 'js/market.js', 'js/commodities.js', 'js/mflist.js', 'data/mf-schemes.json', 'data/mf-cats.json', 'js/barstore.js', 'js/mfrating.js',

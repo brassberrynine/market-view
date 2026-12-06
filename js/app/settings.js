@@ -112,15 +112,34 @@ function openAppNameSettings() {
     x += '<div class="row" style="gap:8px"><button type="button" class="btn" id="an_save">Save</button><button type="button" class="btn ghost" id="an_reset">Reset to default</button></div>';
     x += '<p class="hint">Default: <b>' + esc(D.DEFAULT_NAME) + '</b> · ' + esc(D.DEFAULT_SUB) + '. The home-screen icon label set at install time does not change.</p>';
     body.innerHTML = x;
-    function apply(name, sub) {
+    // 4.13: saves on Save, on Enter and when a box loses focus (Android: tapping Save first closes the keyboard and the
+    // sheet jumps, so the tap could miss the button). Each refresh step is guarded so one failing screen cannot undo it.
+    var last = cur.name + '\u0001' + cur.sub;
+    function apply(name, sub, quiet) {
       var v = D.toSettings(name, sub);
       if (v.appName) S.settings.appName = v.appName; else delete S.settings.appName;
       if (v.appSub) S.settings.appSub = v.appSub; else delete S.settings.appSub;
-      save(); applyTheme(); render(true); renderSideUser(); setSyncMsg(syncMsg);
-      var n = D.get(S.settings); $('#an_name', body).value = n.name; $('#an_sub', body).value = n.sub; try { writeUiHint(); } catch (e) { }
+      S.settings.appNameT = Date.now();
+      try { localStorage.setItem('fp_app_name', JSON.stringify({ appName: v.appName, appSub: v.appSub, t: S.settings.appNameT })); } catch (e) { }
+      save();
+      [function () { applyAppName(); }, function () { writeUiHint(); }, function () { applyTheme(); }, function () { render(true); }, function () { renderSideUser(); }, function () { setSyncMsg(syncMsg); }].forEach(function (f) { try { f(); } catch (e) { } });
+      var n = D.get(S.settings); last = n.name + '\u0001' + n.sub;
+      if (!quiet) { $('#an_name', body).value = n.name; $('#an_sub', body).value = n.sub; }
       toast('Saved: ' + n.name + ' · ' + n.sub);
     }
-    $('#an_save', body).onclick = function () { apply($('#an_name', body).value, $('#an_sub', body).value); };
+    function fromBoxes(quiet) {
+      var a = $('#an_name', body).value, b = $('#an_sub', body).value, n = D.get(D.toSettings(a, b));
+      if (n.name + '\u0001' + n.sub === last && quiet) return;
+      apply(a, b, quiet);
+    }
+    var sv = $('#an_save', body);
+    sv.addEventListener('pointerdown', function (e) { e.preventDefault(); }); // keep the keyboard open so the tap lands
+    sv.onclick = function () { fromBoxes(false); };
+    ['#an_name', '#an_sub'].forEach(function (id) {
+      var el = $(id, body);
+      el.addEventListener('change', function () { fromBoxes(true); });
+      el.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); fromBoxes(false); el.blur(); } });
+    });
     $('#an_reset', body).onclick = function () { apply('', ''); };
   }, '', { size: 'form' });
 }
