@@ -1480,7 +1480,21 @@
     return { type: 'fd', symbol: '', name: label, isin: '', qty: 1, avgPrice: principal, invested: principal, ltp: null, value: amts.length > 1 ? amts[amts.length - 1] : principal,
       rate: isNaN(rate) ? 0 : rate, date: dates[0] || '', maturityDate: dates.length > 1 ? dates[dates.length - 1] : '', exchange: '', position: 'long', memberName: '' };
   }
+  // 4.11: a summary that says it has no buy prices ("price per unit is the closing value divided by quantity"): the
+  // price is today's price, not the cost, so a sync keeps the buy prices already saved and only updates qty / price
   function parsePlainText(text) {
+    var out0 = parsePlainText0(text);
+    if (/doesn['’]?t\s+show\s+buy\s+prices|price\s+per\s+unit\s+is\s+the\s+closing\s+value/i.test(String(text).slice(0, 3000))) {
+      (out0 || []).forEach(function (d) {
+        if (!d || d.type === 'fd' || !(+d.avgPrice > 0)) return;
+        if (!(+d.ltp > 0)) d.ltp = +d.avgPrice;
+        if (+d.invested > 0 && Math.abs(+d.invested - (+d.avgPrice) * (+d.qty || 0)) < 1) d.invested = 0;
+        d.avgPrice = 0; d.noCost = true;
+      });
+    }
+    return out0;
+  }
+  function parsePlainText0(text) {
     var hr = parseHoldingReport(text);
     if (hr.length) return hr;
     // 2.14.3: broker client holding reports (Scrip Name | Buy Qty | Avg Price | ... | CMP | Current Value)

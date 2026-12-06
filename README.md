@@ -1,4 +1,4 @@
-# Dugar MarketView (web app) v4.10
+# Dugar MarketView (web app) v4.11
 
 **Dugar MarketView** · Dugar Family
 
@@ -6,6 +6,9 @@ Family portfolio tracker (stocks, MFs, FDs, PPF/EPF/NPS…). Static PWA: all dat
 
 ## Project documents
 [PRD](docs/PRD.md) · [Design](docs/DESIGN.md) · [Architecture](docs/ARCHITECTURE.md) · [Data](docs/DATA.md) · [APIs](docs/API.md) · [Plan](docs/PLAN.md) · [Setup](docs/SETUP.md) · [Features](docs/FEATURES.md) · [Security](docs/SECURITY.md) · [Integrations](docs/INTEGRATIONS.md) · [Testing](docs/TESTING.md) · [Debugging](docs/DEBUGGING.md)
+
+## New in 4.11
+- Importing a holdings summary that has no buy prices (closing value ÷ quantity) no longer overwrites the buy prices you saved: the sync updates quantity and today's price only.
 
 ## New in 4.10
 - Check & fix records: a GOI row saved as a share (how Angel One lists a Sovereign Gold Bond) now moves to SGBs, not Bonds.

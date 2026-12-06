@@ -30,7 +30,7 @@ check('Angel One summary: the Units / NAV table is mutual funds, Direct Growth k
   assert.strictEqual(sum(mfs), 190881);
   mfs.forEach(function (d) { assert.ok(/Direct Growth/.test(d.name), d.name); });
   assert.ok(mfs.some(function (d) { return /^Parag Parikh Flexi Cap/.test(d.name) && d.qty === 220; }));
-  assert.ok(mfs.some(function (d) { return /^HDFC Pharma & Healthcare/.test(d.name) && d.qty === 2137 && d.avgPrice === 24.3; }));
+  assert.ok(mfs.some(function (d) { return /^HDFC Pharma & Healthcare/.test(d.name) && d.qty === 2137 && d.ltp === 24.3 && d.avgPrice === 0; }));
 });
 check('Angel One summary: GOI SGB 2031 is one SGB (year not read as the quantity)', function () {
   assert.strictEqual(sgbs.length, 1);
