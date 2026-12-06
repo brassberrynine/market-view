@@ -1,9 +1,15 @@
 {
-  "version": "4.06",
+  "version": "4.07",
   "notes": [
-    "New: Check & fix records (Menu › 🛠️ Check & fix records, also under Family). It checks every record and lists each fix with a tick box: mutual funds or SGBs saved as shares move to their own section, missing NSE symbol / ISIN filled from the NSE list, missing AMFI scheme codes from the fund list, missing BSE codes looked up online, and rows with no buy price or no price source shown for a hand edit. Nothing changes until you tap Apply, only ticked fixes run, and Undo works afterwards."
+    "Settings › App name now also changes the big FACTOR 68 lettering on the start screen (new field: Start screen title). Leave it empty for FACTOR 68."
   ],
   "history": [
+    {
+      "version": "4.07",
+      "notes": [
+        "Settings › App name now also changes the big FACTOR 68 lettering on the start screen (new field: Start screen title). Leave it empty for FACTOR 68."
+      ]
+    },
     {
       "version": "4.06",
       "notes": [

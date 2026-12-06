@@ -297,7 +297,7 @@ function applyAppearance() {
 function writeUiHint() {
   if (!S) return;
   var d = document.documentElement, a = window.ThemeOpts ? ThemeOpts.appearance(S.settings) : {};
-  try { localStorage.setItem('fp_ui_hint', JSON.stringify({ appName: APP_NAME, appSub: APP_FAMILY, dark: d.classList.contains('dark'), theme: d.getAttribute('data-theme') || '', layout: layoutName(), font: a.font || '', pattern: a.pattern || '', cstyle: a.cardStyle || '', corners: a.corners || '', side: a.sideTone || '', rail: a.sidebar === 'rail', carved: a.carved === 'on', menuColor: menuColorMode(), menuCustomColor: menuColorMode() === 'custom' ? menuCustomColor() : '', menuIconColor: menuIconColorMode(), menuDark: menuColorMode() === 'dark' })); } catch (e) { }
+  try { localStorage.setItem('fp_ui_hint', JSON.stringify({ appName: APP_NAME, appSub: APP_FAMILY, appCover: (S.settings && S.settings.appCover) || '', dark: d.classList.contains('dark'), theme: d.getAttribute('data-theme') || '', layout: layoutName(), font: a.font || '', pattern: a.pattern || '', cstyle: a.cardStyle || '', corners: a.corners || '', side: a.sideTone || '', rail: a.sidebar === 'rail', carved: a.carved === 'on', menuColor: menuColorMode(), menuCustomColor: menuColorMode() === 'custom' ? menuCustomColor() : '', menuIconColor: menuIconColorMode(), menuDark: menuColorMode() === 'dark' })); } catch (e) { }
 }
 // 2.13.0: appearance taps are saved on this device only, coalesced (one write for a burst of taps). They do not
 // mark the portfolio as changed, so no encrypted Google Drive upload of the whole portfolio runs per tap; the

@@ -106,22 +106,24 @@ function openAppearance() {
 function openAppNameSettings() {
   openSheet('App name', function (body) {
     var D = AppName, cur = D.get(S.settings);
-    var x = '<p class="hint" style="margin-top:0">Shown on the Home banner, top bar, menu, start screen, sign-in screen and PDF downloads. Up to ' + D.MAX + ' characters each; leave empty for the default.</p>';
+    var x = '<p class="hint" style="margin-top:0">Shown on the Home banner, top bar, menu, start screen, sign-in screen and PDF downloads. The start screen title replaces the big FACTOR 68 lettering. Up to ' + D.MAX + ' characters each; leave empty for the default.</p>';
     x += fld('App name', inp('an_name', cur.name, 'text', 'maxlength="' + D.MAX + '" autocomplete="off" placeholder="' + esc(D.DEFAULT_NAME) + '"'));
+    x += fld('Start screen title (big lettering)', inp('an_cover', cur.cover, 'text', 'maxlength="' + D.MAX + '" autocomplete="off" placeholder="' + esc(D.DEFAULT_COVER) + '"'));
     x += fld('Subtitle (line under the name)', inp('an_sub', cur.sub, 'text', 'maxlength="' + D.MAX + '" autocomplete="off" placeholder="' + esc(D.DEFAULT_SUB) + '"'));
     x += '<div class="row" style="gap:8px"><button type="button" class="btn" id="an_save">Save</button><button type="button" class="btn ghost" id="an_reset">Reset to default</button></div>';
-    x += '<p class="hint">Default: <b>' + esc(D.DEFAULT_NAME) + '</b> · ' + esc(D.DEFAULT_SUB) + '. The home-screen icon label set at install time does not change.</p>';
+    x += '<p class="hint">Default: ' + esc(D.DEFAULT_COVER) + ' · <b>' + esc(D.DEFAULT_NAME) + '</b> · ' + esc(D.DEFAULT_SUB) + '. The home-screen icon label set at install time does not change.</p>';
     body.innerHTML = x;
-    function apply(name, sub) {
-      var v = D.toSettings(name, sub);
+    function apply(name, sub, cover) {
+      var v = D.toSettings(name, sub, cover);
+      if (v.appCover) S.settings.appCover = v.appCover; else delete S.settings.appCover;
       if (v.appName) S.settings.appName = v.appName; else delete S.settings.appName;
       if (v.appSub) S.settings.appSub = v.appSub; else delete S.settings.appSub;
       save(); applyTheme(); render(true); renderSideUser(); setSyncMsg(syncMsg);
-      var n = D.get(S.settings); $('#an_name', body).value = n.name; $('#an_sub', body).value = n.sub;
-      toast('Saved: ' + n.name + ' · ' + n.sub);
+      var n = D.get(S.settings); $('#an_name', body).value = n.name; $('#an_sub', body).value = n.sub; $('#an_cover', body).value = n.cover; try { writeUiHint(); } catch (e) { }
+      toast('Saved: ' + n.cover + ' · ' + n.name + ' · ' + n.sub);
     }
-    $('#an_save', body).onclick = function () { apply($('#an_name', body).value, $('#an_sub', body).value); };
-    $('#an_reset', body).onclick = function () { apply('', ''); };
+    $('#an_save', body).onclick = function () { apply($('#an_name', body).value, $('#an_sub', body).value, $('#an_cover', body).value); };
+    $('#an_reset', body).onclick = function () { apply('', '', ''); };
   }, '', { size: 'form' });
 }
 function openPriceSettings() {
