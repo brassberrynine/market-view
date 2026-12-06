@@ -1,5 +1,5 @@
 /* 4.06: Check & fix records - preview every fix with a tick box, Apply only the ticked ones (Undo via doChange). */
-var RF_KINDS = [['mf', '📦 Mutual funds saved as shares'], ['sgb', '🪙 SGBs saved as shares'], ['sym', '🔤 NSE symbol missing'], ['isin', '🆔 ISIN missing'], ['mfcode', '🔢 AMFI scheme code missing'], ['bse', '🏷️ BSE code missing'], ['nocost', '💸 No buy price / invested'], ['noprice', '❓ No price source']];
+var RF_KINDS = [['mf', '📦 Mutual funds saved as shares'], ['sgb', '🪙 SGBs saved as shares'], ['bond', '📜 Govt bonds saved as shares'], ['sym', '🔤 NSE symbol missing'], ['isin', '🆔 ISIN missing'], ['mfcode', '🔢 AMFI scheme code missing'], ['bse', '🏷️ BSE code missing'], ['nocost', '💸 No buy price / invested'], ['noprice', '❓ No price source']];
 function rfCtx() {
   var L = window.MFLIST;
   return {

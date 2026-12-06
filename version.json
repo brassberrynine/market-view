@@ -1,9 +1,17 @@
 {
-  "version": "4.08",
+  "version": "4.09",
   "notes": [
-    "Start screen: FACTOR 68 stays fixed; the two lines under it follow Settings › App name (name and subtitle) and update right after Save."
+    "Check & fix records now catches broker short codes for mutual funds saved as shares (Angel One: HDFCMIDCAPDGR, PPFASFLEXICAP, ICICILARGECAP...) and moves them to Mutual funds with a readable name and the AMFI code when found.",
+    "GOI / G-Sec / SDL rows saved as shares are offered a move to Bonds."
   ],
   "history": [
+    {
+      "version": "4.09",
+      "notes": [
+        "Check & fix records now catches broker short codes for mutual funds saved as shares (Angel One: HDFCMIDCAPDGR, PPFASFLEXICAP, ICICILARGECAP...) and moves them to Mutual funds with a readable name and the AMFI code when found.",
+        "GOI / G-Sec / SDL rows saved as shares are offered a move to Bonds."
+      ]
+    },
     {
       "version": "4.08",
       "notes": [
