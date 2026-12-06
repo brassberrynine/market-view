@@ -43,12 +43,20 @@ console.log('recordcheck ok');
     { id: 'c', type: 'stock', memberId: 'm', symbol: 'HDFCBANK', name: 'HDFC Bank', isin: 'INE040A01034', qty: 1, avgPrice: 900 }
   ] };
   const kinds = R.scan(S, { listed: () => false, C: { debtKind: () => '' } }).map(x => x.kind + ':' + x.hid);
-  assert.ok(kinds.includes('mf:a') && kinds.includes('bond:b') && !kinds.includes('mf:c'), kinds.join());
+  assert.ok(kinds.includes('mf:a') && kinds.includes('sgb:b') && !kinds.includes('mf:c'), kinds.join());
   const MFC = { toMf: h => ({ id: h.id, type: 'mf', memberId: h.memberId, name: '', units: h.qty, invested: h.qty * h.avgPrice, schemeCode: '' }) };
   let moved = 0; const C = { debtKind: () => '', toDebt: (h, k) => { h.type = k; moved++; return true; } };
-  const items = R.scan(S, { listed: () => false, C }).filter(x => x.kind === 'mf' || x.kind === 'bond');
+  const items = R.scan(S, { listed: () => false, C }).filter(x => x.kind === 'mf' || x.kind === 'sgb');
   R.apply(S, items, { MFC, C, mfByName: n => n.indexOf('Mid Cap') > 0 ? { schemeCode: 118989, schemeName: 'HDFC Mid Cap Fund - Direct Plan - Growth' } : null });
   assert.strictEqual(S.holdings[0].type, 'mf'); assert.strictEqual(S.holdings[0].schemeCode, '118989'); assert.strictEqual(S.holdings[0].name, 'HDFC Mid Cap Direct Growth');
   assert.strictEqual(moved, 1);
   console.log('recordcheck 4.09 ok');
+})();
+
+(function () {
+  const assert = require('assert'); const R = require('../js/recordcheck.js');
+  const S = { holdings: [{ id: 'g', type: 'other', subtype: 'bond', memberId: 'm', symbol: 'GOI', name: 'GOI', qty: 2 }] };
+  const it = R.scan(S, {}); assert.strictEqual(it[0].kind, 'sgb');
+  let k = ''; R.apply(S, it, { C: { toDebt: (h, x) => { k = x; h.subtype = x; return true; } } }); assert.strictEqual(k, 'sgb');
+  console.log('recordcheck 4.10 ok');
 })();

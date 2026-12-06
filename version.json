@@ -1,10 +1,15 @@
 {
-  "version": "4.09",
+  "version": "4.10",
   "notes": [
-    "Check & fix records now catches broker short codes for mutual funds saved as shares (Angel One: HDFCMIDCAPDGR, PPFASFLEXICAP, ICICILARGECAP...) and moves them to Mutual funds with a readable name and the AMFI code when found.",
-    "GOI / G-Sec / SDL rows saved as shares are offered a move to Bonds."
+    "Check & fix records: a GOI row saved as a share (how Angel One lists a Sovereign Gold Bond) now moves to SGBs, not Bonds."
   ],
   "history": [
+    {
+      "version": "4.10",
+      "notes": [
+        "Check & fix records: a GOI row saved as a share (how Angel One lists a Sovereign Gold Bond) now moves to SGBs, not Bonds."
+      ]
+    },
     {
       "version": "4.09",
       "notes": [

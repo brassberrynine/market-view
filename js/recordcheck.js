@@ -71,6 +71,8 @@
         if (MFC && MFC.stockIsMf && MFC.stockIsMf(h, ctx.listed)) { add('mf', nm + ' is a mutual fund saved as a share', 'Move to Mutual funds (units ' + num(h.qty) + ')', 'Move to Mutual funds'); return; }
         var sn = shortMfName(h.symbol) || shortMfName(String(h.name || '').replace(/\s+/g, ''));
         if (sn && !rev[sym(h.symbol)] && !(ctx.listed && ctx.listed(h) && ctx.livePrice !== false)) { add('mf', nm + ' looks like a mutual fund saved as a share', 'Move to Mutual funds as “' + sn + '” (units ' + num(h.qty) + ')', 'Move to Mutual funds'); return; }
+        // 4.10: a bare "GOI" row (Angel One's name for a Sovereign Gold Bond) or a GOI row with GOLD / SGB in it -> SGBs
+        if (isGovBond(h) && !rev[sym(h.symbol)] && (/^GOI$/.test(sym(h.symbol) || up(h.name).replace(/\s+/g, '')) && (!h.name || /^GOI$/.test(up(h.name).replace(/\s+/g, ''))) || /GOLD|SGB/.test(up(h.name) + ' ' + up(h.symbol)))) { add('sgb', nm + ' is a Sovereign Gold Bond saved as a share', 'Move to SGBs (' + num(h.qty) + ' units)', 'Move to SGBs'); return; }
         if (isGovBond(h) && !rev[sym(h.symbol)] && !(C && C.debtKind && C.debtKind(h) === 'sgb')) { add('bond', nm + ' is a government bond saved as a share', 'Move to Bonds (' + num(h.qty) + ' units)', 'Move to Bonds'); return; }
         if (C && C.debtKind && C.debtKind(h) === 'sgb') { add('sgb', nm + ' is a Sovereign Gold Bond saved as a share', 'Move to SGBs (' + num(h.qty) + ' units)', 'Move to SGBs'); return; }
         var s = sym(h.symbol), i = up(h.isin);
@@ -79,6 +81,8 @@
         if (!/^\d{6}$/.test(String(h.bseCode || '').trim()) && (okIsin(i) || s)) add('bse', nm + ': BSE code missing', 'Looked up online after Apply', 'Find BSE code online', false);
         if (!(num(h.avgPrice) > 0) && !(num(h.invested) > 0)) add('nocost', nm + ': no buy price', 'Add the buy price by hand (Edit)', null);
         if (!(num(h.lastPrice) > 0) && !(num(h.manualPrice) > 0) && !s && !okIsin(i)) add('noprice', nm + ': no price source', 'No symbol or ISIN to price it', null);
+      } else if (h.type === 'other' && h.subtype === 'bond' && /^GOI$/.test(up(h.name || h.symbol).replace(/\s+/g, ''))) {
+        add('sgb', nm + ' is a Sovereign Gold Bond saved as a bond', 'Move to SGBs (' + num(h.qty) + ' units)', 'Move to SGBs');
       } else if (h.type === 'mf') {
         if (!String(h.schemeCode || '').trim()) {
           var hit = (okIsin(h.isin) && ctx.mfByIsin ? ctx.mfByIsin(h.isin) : null) || (ctx.mfByName ? ctx.mfByName(h.name) : null);
@@ -106,7 +110,7 @@
         if (!(m.invested > 0) && num(h.invested) > 0) m.invested = num(h.invested);
         if (!m.schemeCode) { var hit = (okIsin(m.isin) && ctx.mfByIsin ? ctx.mfByIsin(m.isin) : null) || (ctx.mfByName ? ctx.mfByName(m.name) : null); if (hit) { m.schemeCode = String(hit.schemeCode); if (!m.name || m.name.length < 6) m.name = hit.schemeName; } }
         S.holdings[idx] = m; res.done++;
-      } else if (it.kind === 'sgb' && h.type === 'stock' && C && C.toDebt) { if (C.toDebt(h, 'sgb')) res.done++; }
+      } else if (it.kind === 'sgb' && (h.type === 'stock' || h.type === 'other' && h.subtype === 'bond') && C && C.toDebt) { if (C.toDebt(h, 'sgb')) res.done++; }
       else if (it.kind === 'bond' && h.type === 'stock' && C && C.toDebt) { if (C.toDebt(h, 'bond')) res.done++; }
       else if (it.kind === 'sym' && map[up(h.isin)]) { h.symbol = map[up(h.isin)]; if (!h.exchange) h.exchange = 'NSE'; res.done++; }
       else if (it.kind === 'isin' && rev[sym(h.symbol)]) { h.isin = rev[sym(h.symbol)]; res.done++; }
